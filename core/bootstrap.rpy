@@ -18,7 +18,9 @@ init -999 python in icmod:
     import time as _time
 
     # The mod's version. tools/build_mod.py reads it from here, the updater
-    # compares it with the latest GitHub release. Bump it before a release.
+    # compares it with the latest GitHub release. buildMod.bat and
+    # UploadNewRelease.bat raise it automatically (2.0.0 -> 2.0.1); set it by
+    # hand only for a bigger step (e.g. 2.1.0).
     VERSION = "2.0.0"
 
     def _find_root():

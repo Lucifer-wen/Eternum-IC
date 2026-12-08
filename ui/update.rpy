@@ -29,7 +29,7 @@ screen icmod_update_offer():
     modal True
     zorder 260
 
-    $ info = icmod.UP.info or {}
+    $ new_version = (icmod.UP.info or {}).get("version", "?")
 
     frame:
         xalign 0.5
@@ -41,7 +41,7 @@ screen icmod_update_offer():
         vbox:
             spacing 12
             label _("IC-MOD UPDATE")
-            text _("Version [info[version]] is available - you have [icmod.VERSION].") style "icmod_update_text"
+            text _("Version [new_version] is available - you have [icmod.VERSION].") style "icmod_update_text"
 
             if icmod.UP.state in ("downloading", "installed", "reloading"):
                 text icmod.UP.message style "icmod_update_small" color "#00cc99"

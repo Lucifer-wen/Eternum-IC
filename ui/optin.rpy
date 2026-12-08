@@ -19,6 +19,7 @@ init -900 python in icmod:
         set_mode(key)
 
 label icmod_optin:
+    $ icmod.RT.game_started = True
     if icmod.mode is None:
         $ icmod.choose_mode()
     return

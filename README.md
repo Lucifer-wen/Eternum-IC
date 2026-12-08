@@ -144,15 +144,21 @@ lib/py3-windows-x86_64/python.exe Eternum.py . icmodtest [old IncestMod.rpy]
 
 ## Releasing
 
-1. Set `VERSION` in `core/bootstrap.rpy` (e.g. `2.0.1`), commit, push.
-2. `buildMod.bat` – builds `dist/Eternum-IC-<version>.zip` (with a
-   `manifest.json`) and `dist/version.json`, to test the zip locally.
-3. `UploadNewRelease.bat` – builds again and publishes tag `v<version>` with
-   the zip and `version.json` as the latest GitHub release; this is what the
-   in-game updater looks at. It refuses uncommitted or unpushed work and
-   versions that aren't newer than the latest release, shows the GitHub
-   account and asks before uploading. Login: the one git uses for github.com,
-   or `GITHUB_TOKEN`.
+The version number is handled for you: if `VERSION` in `core/bootstrap.rpy`
+isn't newer than the latest release (tag `v<version>`), both tools raise it to
+the next patch version (`2.0.0` -> `2.0.1`). For a bigger step write it there
+by hand (e.g. `2.1.0`) - a version that is already newer is kept.
+
+1. Commit and push your changes.
+2. `buildMod.bat` – sets the version, builds `dist/Eternum-IC-<version>.zip`
+   (with a `manifest.json`) and `dist/version.json`, to test the zip locally.
+3. `UploadNewRelease.bat` – sets the version, builds again, shows the GitHub
+   account and asks. On "y" it commits and pushes the new version
+   ("Set version to <x>") if needed, then publishes tag `v<version>` with the
+   zip and `version.json` as the latest GitHub release; this is what the
+   in-game updater looks at. It refuses uncommitted (other than the version
+   line) or unpushed work. Login: the one git uses for github.com, or
+   `GITHUB_TOKEN`.
 
 Both use the game's own Python (`lib/py3-windows-x86_64`), so the mod must sit
 in an Eternum `game/` folder. Packed are the files git knows in `core/`,

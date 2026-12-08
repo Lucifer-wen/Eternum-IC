@@ -272,7 +272,15 @@ init -950 python in icmod:
         elif UP.state == "reloading":
             UP.state = "idle"
             renpy.hide_screen("icmod_update_offer")
-            renpy.reload_script()
+            if RT.game_started:
+                # In a game: save, reload, load - the player continues there.
+                renpy.reload_script()
+            else:
+                # Splashscreen / main menu: nothing to keep. reload_script()
+                # would save and reload the splashscreen state, which has no
+                # mode and so pops up the mode question (and that choice would
+                # then leak into the next new game).
+                renpy.utter_restart()
 
     def update_status():
         """One line for the settings page."""

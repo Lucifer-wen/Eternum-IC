@@ -18,6 +18,9 @@ init -950 python in icmod:
 
     RT.prompting = False
     RT.prompt_pending = False
+    # True once a game was started or loaded this session (not just the
+    # splashscreen / main menu). The updater uses it to decide how to reload.
+    RT.game_started = False
 
     def effective_mode():
         m = mode
@@ -70,6 +73,7 @@ init -950 python in icmod:
             renpy.notify("IC-Mod: the mode of this old save could not be converted - please choose one")
 
     def _after_load():
+        RT.game_started = True
         if mode is None:
             _convert_legacy_save()
         apply_plan(effective_mode())

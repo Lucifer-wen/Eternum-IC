@@ -6,11 +6,13 @@ release, together with version.json for the in-game updater:
 
     tag v<version>  ·  Eternum-IC-<version>.zip  ·  version.json
 
-Refuses to run if
-  * there are uncommitted changes, or the commit isn't pushed yet
-    (the release must match what is on GitHub),
-  * v<version> already exists or isn't newer than the latest release
-    (bump VERSION in core/bootstrap.rpy first).
+The version is set automatically (see tools/build_mod.py): if VERSION in
+core/bootstrap.rpy isn't newer than the latest release, it is raised to the
+next patch version. That change is committed ("Set version to <x>") and
+pushed after you confirm, then the release is made from that commit.
+
+Refuses to run if there are uncommitted changes (other than that VERSION
+line), or the commit isn't pushed yet - the release must match GitHub.
 
 Login: the token git already uses for github.com (Git Credential Manager),
 or the GITHUB_TOKEN / GH_TOKEN environment variable. The account is shown
@@ -70,9 +72,29 @@ def token():
     raise ReleaseError("no GitHub login found (set GITHUB_TOKEN or push once with git)")
 
 
+BOOTSTRAP_REL = "core/bootstrap.rpy"
+
+
+def version_only_change():
+    """True if core/bootstrap.rpy differs from HEAD in nothing but VERSION."""
+    committed = git("show", "HEAD:" + BOOTSTRAP_REL).replace("\r\n", "\n")
+    with open(build_mod.BOOTSTRAP, encoding="utf-8") as f:
+        working = f.read().replace("\r\n", "\n")
+    v = build_mod.read_version()
+    committed = build_mod.VERSION_RE.sub(lambda m: m.group(1) + v + m.group(3), committed, count=1)
+    return committed.strip() == working.strip()
+
+
+def bootstrap_modified():
+    return bool(git("status", "--porcelain", "--", BOOTSTRAP_REL))
+
+
 def check_tree():
-    if git("status", "--porcelain"):
-        raise ReleaseError("there are uncommitted changes - commit them first")
+    changed = [line[3:] for line in git("status", "--porcelain").splitlines()]
+    if changed == [BOOTSTRAP_REL] and version_only_change():
+        changed = []
+    if changed:
+        raise ReleaseError("there are uncommitted changes - commit them first: " + ", ".join(changed))
     try:
         git("rev-parse", "@{u}")
     except ReleaseError:
@@ -88,8 +110,6 @@ def main():
     try:
         repo = repo_name()
         head = check_tree()
-        version = build_mod.read_version()
-        tag = "v" + version
 
         s = requests.Session()
         s.headers.update({"Authorization": "Bearer " + token(),
@@ -101,30 +121,44 @@ def main():
             raise ReleaseError("GitHub login failed (%s)" % r.status_code)
         login = r.json()["login"]
 
-        r = s.get("%s/repos/%s/releases/tags/%s" % (API, repo, tag), timeout=30)
-        if r.status_code == 200:
-            raise ReleaseError("%s is already released - bump VERSION in core/bootstrap.rpy" % tag)
-
         r = requests.get("https://github.com/%s/releases/latest/download/version.json" % repo, timeout=30)
         latest = r.json().get("version") if r.status_code == 200 else None
-        if latest and build_mod.version_key(version) <= build_mod.version_key(latest):
-            raise ReleaseError("%s is not newer than the latest release %s" % (version, latest))
+
+        # Raise VERSION if needed (writes core/bootstrap.rpy, not committed yet).
+        version, bumped_from = build_mod.ensure_version(latest)
+        tag = "v" + version
+        r = s.get("%s/repos/%s/releases/tags/%s" % (API, repo, tag), timeout=30)
+        if r.status_code == 200:
+            raise ReleaseError("%s is already released on GitHub" % tag)
 
         version, zip_path, info, untracked = build_mod.build(quiet=True)
         if untracked:
             raise ReleaseError("files not committed: " + ", ".join(untracked))
         info["url"] = "https://github.com/%s/releases/download/%s/%s" % (repo, tag, info["zip"])
         version_json = json.dumps(info, indent=1).encode("utf-8")
+        commit_version = bootstrap_modified()
 
         print("Release Eternum-IC %s" % version)
         print("  repository : %s" % repo)
         print("  GitHub user: %s" % login)
-        print("  commit     : %s" % head[:10])
         print("  latest now : %s" % (latest or "-"))
+        if commit_version:
+            print("  commit     : new commit \"Set version to %s\" on %s, pushed first" % (version, head[:10]))
+        else:
+            print("  commit     : %s" % head[:10])
         print("  zip        : %s (%.1f MB)" % (info["zip"], info["size"] / 1048576.0))
         if input("\nUpload as the latest release? [y/N] ").strip().lower() not in ("y", "yes", "j", "ja"):
-            print("Cancelled - nothing uploaded.")
+            if bumped_from:
+                build_mod.write_version(bumped_from)
+            print("Cancelled - nothing committed or uploaded.")
             return 1
+
+        if commit_version:
+            git("add", "--", BOOTSTRAP_REL)
+            git("commit", "-m", "Set version to %s" % version)
+            git("push")
+            head = git("rev-parse", "HEAD")
+            print("  committed and pushed %s" % head[:10])
 
         r = s.post("%s/repos/%s/releases" % (API, repo), timeout=60, json={
             "tag_name": tag,

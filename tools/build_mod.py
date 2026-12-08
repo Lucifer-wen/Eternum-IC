@@ -6,7 +6,11 @@ Builds the release zip from the mod folder:
     dist/Eternum-IC-<version>.zip   Eternum-IC/<files> + Eternum-IC/manifest.json
     dist/version.json               what the in-game updater reads
 
-The version comes from VERSION in core/bootstrap.rpy. Only files that git
+The version comes from VERSION in core/bootstrap.rpy and is set there
+automatically: if it isn't newer than the latest released version (git tags
+v<x.y.z>), it becomes that version with the last number raised by one
+(2.0.0 -> 2.0.1). For a bigger step write it by hand (e.g. 2.1.0) - a
+version that is already newer is kept. Only files that git
 knows (committed or new, not ignored) and that players need are packed:
 developer tools (dev/, tools/, *.bat), compiled files (*.rpyc), translation
 work files and language folders (they ship separately) stay out.
@@ -37,18 +41,72 @@ class BuildError(Exception):
     pass
 
 
+BOOTSTRAP = os.path.join(MOD, "core", "bootstrap.rpy")
+VERSION_RE = re.compile(r'^(\s*VERSION\s*=\s*")([^"]+)(")', re.M)
+
+
 def read_version():
-    with io.open(os.path.join(MOD, "core", "bootstrap.rpy"), encoding="utf-8") as f:
-        m = re.search(r'^\s*VERSION\s*=\s*"([^"]+)"', f.read(), re.M)
+    with io.open(BOOTSTRAP, encoding="utf-8") as f:
+        m = VERSION_RE.search(f.read())
     if not m:
         raise BuildError("VERSION not found in core/bootstrap.rpy")
-    return m.group(1)
+    return m.group(2)
+
+
+def write_version(version):
+    with io.open(BOOTSTRAP, encoding="utf-8", newline="") as f:
+        text = f.read()
+    new, n = VERSION_RE.subn(lambda m: m.group(1) + version + m.group(3), text, count=1)
+    if not n:
+        raise BuildError("VERSION not found in core/bootstrap.rpy")
+    with io.open(BOOTSTRAP, "w", encoding="utf-8", newline="") as f:
+        f.write(new)
 
 
 def version_key(v):
     main, _sep, pre = str(v).lstrip("vV").partition("-")
     nums = tuple(int(x) for x in re.findall(r"\d+", main))
     return nums + (0,) * (4 - len(nums)), (0 if pre else 1), pre
+
+
+def next_version(v):
+    """2.0.0 -> 2.0.1;  2.1.0-beta -> 2.1.0 (the release of that pre-release)."""
+    main, _sep, pre = str(v).lstrip("vV").partition("-")
+    nums = [int(x) for x in re.findall(r"\d+", main)]
+    nums += [0] * (3 - len(nums))
+    if not pre:
+        nums[-1] += 1
+    return ".".join(str(n) for n in nums)
+
+
+def latest_tag(fetch=True):
+    """Highest v<version> tag (fetched from GitHub first, if possible)."""
+    if fetch:
+        try:
+            git("fetch", "--tags", "--quiet")
+        except BuildError:
+            pass  # offline: the local tags have to do
+    tags = [t[1:] for t in git("tag", "--list", "v*").split()
+            if re.match(r"^v\d+(\.\d+)*(-[\w.]+)?$", t)]
+    return max(tags, key=version_key) if tags else None
+
+
+def ensure_version(latest=None, fetch=True):
+    """
+    Makes VERSION newer than every released version (the newest git tag and
+    `latest`, e.g. what GitHub serves). Returns (version, old version or None
+    if nothing had to change).
+    """
+    current = read_version()
+    known = [v for v in (latest, latest_tag(fetch)) if v]
+    if not known:
+        return current, None
+    newest = max(known, key=version_key)
+    if version_key(current) > version_key(newest):
+        return current, None
+    version = next_version(newest)
+    write_version(version)
+    return version, current
 
 
 def git(*args):
@@ -131,6 +189,9 @@ def build(quiet=False):
 
 def main():
     try:
+        version, old = ensure_version()
+        if old:
+            print("VERSION %s -> %s (core/bootstrap.rpy)\n" % (old, version))
         build()
     except BuildError as e:
         print("BUILD FAILED: %s" % e)
