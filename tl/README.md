@@ -9,7 +9,7 @@ Eternum-IC/tl/
     im_translation.rpy      Loader — feeds the JSON files into Ren'Py's string table
     im_tl_convert.rpy       Converter — makes third-party translations mod-compatible
     im_tl_extract.rpy       Extractor — generates the JSON template; also supplies
-                            `_im_tlx_final_form()` to the converter at runtime
+                            `_im_tlx_forms()` to the converter at runtime
     im_tl_selftest.rpy      Self-test — `Eternum.exe . imtl` (dev tool)
     im_tl_txt_merge.py      Writes a filled-in UNTRANSLATED.txt back into the JSON
     <language>/
@@ -41,17 +41,18 @@ Eternum-IC tl [German]: 2365 registered, 0 left to the base translation, 2366 in
 
 Ren'Py keeps **one** string table per language for the whole game.
 `StringTranslator.add()` raises an exception as soon as the same line is
-registered a second time. `IncestLables.rpy` takes over entire scenes
+registered a second time. `labels/*.rpy` takes over entire scenes
 word-for-word from the base game — so a mod translation and a base translation
 would collide and crash the game on startup. Instead, the loader writes into
 the table itself and resolves conflicts rather than aborting.
 
 ## Why not `translate <language> <id>:`?
 
-Ordering. Translate blocks swap the text at AST level, i.e. **before**
-`config.say_menu_text_filter` runs. The mod would then check translated text
-against its English map and replace nothing. String translations hook into
-`renpy.substitute()`, i.e. **afterwards**:
+Ordering. The mod rewrites the English dialogue lines of the script
+(core/patcher.rpy). A translate block runs a *different* line — the translated
+copy — so the mod's change would simply be skipped. String translations hook
+into `renpy.substitute()`, i.e. they translate whatever the (patched) English
+line says:
 
 ```
 English  ->  mod replaces (incest English)  ->  string table  ->  translated
@@ -76,7 +77,10 @@ replaced by the mod**, not the original lines.
 4. Restart the game (or run `_im_tl_reload()` in the console).
 
 Running `im_tl_extract` again keeps existing translations and only adds new
-lines — so after a game or mod update, just run it once more.
+lines — so after a game or mod update, just run it once more. Translations whose
+English line the mod no longer shows are not deleted: they move to
+`<language>/stale.json` (never loaded by the game), ready to be reused for
+reworded lines.
 
 ## Filling in open lines
 
@@ -163,13 +167,13 @@ complete chain English → mod → translation.
 
 `im_tl_convert.rpy` solves the underlying problem that a regular Ren'Py
 translation ships its dialogue as `translate <language> <id>:` blocks. Those
-apply at AST level, i.e. **before** `config.say_menu_text_filter` — the mod
-would receive translated text and would no longer replace anything.
+run a translated copy of each line instead of the English one — the copy the
+mod never touched, so its changes would be lost.
 
 On a language switch, the converter rewrites every block into a string pair
 `English original -> translation` and removes the block. `lookup_translate()`
-then falls back to the English original, the filter sees English again, and the
-translation applies afterwards:
+then falls back to the English line (patched by the mod), and the translation
+applies afterwards:
 
 ```
 English  ->  mod replaces  ->  string table  ->  translated

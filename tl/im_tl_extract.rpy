@@ -8,241 +8,109 @@
 #     im_tl_extract("<language>")                     # mod strings only
 #     im_tl_extract("<language>", include_base=True)  # + the whole base game
 #
-# The extractor deliberately produces the string AS THE PLAYER SEES IT, i.e.
-# after the mod's replacement map, after multi-mod tag stripping and after
-# renpy.filter_text_tags() -- because that is exactly the form
-# renpy.substitute() will look up in the string table. [mc] and [lastname] stay
-# unresolved: Ren'Py interpolates them after the lookup, which keeps the
-# translation independent of the player's name.
+# The strings come straight from the patcher's plans (core/patcher.rpy): for
+# every mode, exactly the text the AST carries while that mode is active. That
+# is the form renpy.substitute() looks up in the string table. [mc] and
+# [lastname] stay unresolved: Ren'Py interpolates them after the lookup, which
+# keeps the translation independent of the player's name.
 ################################################################################
 
 init -900 python:
     import json as _im_tlx_json
     import os as _im_tlx_os
-
-    # Ren'Py maps dict/list/set/str in the store namespace onto its own
-    # revertable types. A plain dict handed back by json.load() is NOT an
-    # instance of store `dict`, so isinstance() checks against the store names
-    # silently reject valid data. Always test against the real builtins --
-    # Ren'Py's revertable types subclass them, so both forms pass.
     import builtins as _im_bi
 
-    def _im_tlx_is_mod_file(filename):
-        """True if an AST node comes from the mod rather than the base game."""
-        if not filename:
-            return False
-        try:
-            root = getattr(renpy.store, "_ICMOD_ROOT", None) or "Eternum-IC"
-            root = root.replace("\\", "/").strip("/")
-            norm = filename.replace("\\", "/")
-            return ("/%s/" % root) in norm or norm.startswith("%s/" % root)
-        except Exception:
-            return False
-
-    def _im_tlx_is_engine_file(filename):
-        """Ren'Py's own common/ files -- handled by `translate --strings-only`."""
-        if not filename:
-            return True
-        norm = filename.replace("\\", "/")
-        return "renpy/common/" in norm or norm.startswith("common/")
-
-    def _im_tlx_is_translation_file(filename):
+    def _im_tlx_forms(s):
         """
-        A node from game/tl/<language>/ is somebody else's translation, not a
-        source string. Counting those as base-game lines would let a
-        translated line shadow an identical mod output and drop it from the
-        template.
-        """
-        if not filename:
-            return False
-        norm = filename.replace("\\", "/")
-        return "/tl/" in norm or norm.startswith("tl/")
-
-    def _im_tlx_final_form(s):
-        """
-        Returns every form of `s` that could reach the string table.
-
-        The say/menu filter strips multi-mod tags before matching and applies
-        filter_text_tags() to its result -- but whether the tags are stripped
-        depends on which other mods are installed. Emitting both forms costs a
-        few bytes and makes the file work either way.
+        `s` plus its forms without Multi-Mod / Bonus Mod tags. Which form is
+        on screen depends on the mods installed; listing all of them makes the
+        file work for every combination.
         """
         if not isinstance(s, _im_bi.str) or not s.strip():
             return []
-
-        forms = [s]
-        for variant in (
-            lambda t: _im_strip_multimod_tags(t, force=True),
-            lambda t: _im_strip_bonusmod_tags(t),
-        ):
-            for existing in list(forms):
-                try:
-                    v = variant(existing)
-                except Exception:
-                    continue
-                if v and v not in forms:
-                    forms.append(v)
-
-        out = []
-        for f in forms:
-            try:
-                f = renpy.filter_text_tags(f, allow=_in_allowed_say_tags)
-            except Exception:
-                pass
-            if f and f.strip() and f not in out:
-                out.append(f)
+        out = [s]
+        for f in (icmod.strip_mm, lambda t: icmod.BONUS_RE.sub("", t)):
+            for existing in list(out):
+                v = f(existing).strip()
+                if v and v not in out:
+                    out.append(v)
         return out
 
-    def _im_tlx_nancy_variant(s):
-        """The Nancy -> Mom rewrite that _in_transform_text applies to MC lines."""
-        if "Nancy" not in s:
-            return None
-        try:
-            t = _in_nancy_possessive_re.sub("Mom's", s)
-            t = _in_nancy_re.sub("Mom", t)
-        except Exception:
-            return None
-        return t if t != s else None
-
-    def _im_tlx_scan_script():
-        """
-        Walks the loaded AST once. Returns (base_strings, mod_strings,
-        base_mc_strings) as ordered lists -- works on the compiled .rpyc, no
-        sources needed. The third list is required because the speaker-aware
-        Nancy -> Mom fallback also runs on MC lines from the base game.
-        """
-        base = []
-        mod = []
-        base_mc = []
-        seen_base = set()
-        seen_mod = set()
-        seen_base_mc = set()
-
-        Say = renpy.ast.Say          # TranslateSay subclasses Say
-        Menu = renpy.ast.Menu
-
-        for n in renpy.game.script.all_stmts:
-            cls = n.__class__
-            if not (issubclass(cls, Say) or cls is Menu):
-                continue
-
-            filename = getattr(n, "filename", "") or ""
-            if _im_tlx_is_engine_file(filename):
-                continue
-            # Skip translated nodes: TranslateSay carries the target language,
-            # and translation files live under game/tl/.
-            if getattr(n, "language", None) is not None:
-                continue
-            if _im_tlx_is_translation_file(filename):
-                continue
-
-            if issubclass(cls, Say):
-                texts = [getattr(n, "what", None)]
-            else:
-                # Menu items are (label, condition, block); label can be None
-                # for the caption-less form.
-                texts = [i[0] for i in getattr(n, "items", ())]
-
-            is_mod = _im_tlx_is_mod_file(filename)
-            bucket, seen = (mod, seen_mod) if is_mod else (base, seen_base)
-            is_base_mc = (
-                (not is_mod)
-                and issubclass(cls, Say)
-                and getattr(n, "who", None) in ("mc", "mct", "mcd", "mcsc")
-            )
-
-            for t in texts:
-                if not isinstance(t, _im_bi.str):
-                    continue
-                for form in _im_tlx_final_form(t):
-                    if form not in seen:
-                        seen.add(form)
-                        bucket.append(form)
-                    if is_base_mc and form not in seen_base_mc:
-                        seen_base_mc.add(form)
-                        base_mc.append(form)
-
-        return base, mod, base_mc
-
-    def _im_tlx_map_outputs():
-        """Every replacement the mod's maps can produce, in map order."""
-        out = []
-        seen = set()
-        map_names = (
-            "mom_map",
-            "annie_sister_map",
-            "annie_only_sister_map",
-            "annie_half_sister_map",
-            "annie_aunt_map",
-        )
-
-        for name in map_names:
-            mapping = getattr(renpy.store, name, None)
-            if not isinstance(mapping, _im_bi.dict):
-                continue
-
-            for old, new in mapping.items():
-                if not old:
-                    continue
-
-                # A value is either one replacement or a list of alternatives.
-                if isinstance(new, (_im_bi.list, _im_bi.tuple)) and new and isinstance(new[0], (_im_bi.list, _im_bi.tuple)):
-                    alternatives = new
-                else:
-                    alternatives = (new,)
-
-                for alt in alternatives:
-                    extracted = _im_extract_entry(alt)
-                    if extracted is None:
-                        continue
-                    rep = extracted[0]
-                    for form in _im_tlx_final_form(rep):
-                        if form not in seen:
-                            seen.add(form)
-                            out.append(form)
-
-        return out
+    def _im_tlx_is_mod_file(filename):
+        fn = (filename or "").replace("\\", "/")
+        root = icmod.ROOT.strip("/")
+        return fn.startswith(root + "/") or ("/%s/" % root) in fn
 
     def _im_tlx_collect(include_base=False):
-        """Builds the ordered list of strings that belong in the mod's file."""
-        base_strings, mod_strings, base_mc_strings = _im_tlx_scan_script()
-        base_set = set(base_strings)
+        """Ordered list of strings that belong in the mod's file."""
+        scan = icmod._scan()
+
+        # What the unmodded game shows: the base translation's job.
+        base = []
+        base_set = set()
+        for kind, node, i, text, short, line, prev, is_mc in scan.lines:
+            if not _im_tlx_is_mod_file(node.filename) and text not in base_set:
+                base_set.add(text)
+                base.append(text)
+        for msg, text, is_mc in scan.msgs:
+            if text not in base_set:
+                base_set.add(text)
+                base.append(text)
 
         ordered = []
         seen = set()
 
         def add(s):
-            if s in seen:
-                return
-            # Anything that exists verbatim in the base game is the base
-            # translation's job -- IncestLables.rpy copies whole scenes.
-            if (not include_base) and (s in base_set):
-                return
-            seen.add(s)
-            ordered.append(s)
+            for f in _im_tlx_forms(s):
+                if f in seen or ((not include_base) and f in base_set):
+                    continue
+                seen.add(f)
+                ordered.append(f)
 
-        for s in mod_strings:
-            add(s)
-        for s in _im_tlx_map_outputs():
-            add(s)
+        # The mod's own UI.
+        add(icmod.OPTIN_QUESTION)
+        for key in icmod.MODE_ORDER:
+            add(icmod.MODES[key].choice)
+            add(icmod.MODES[key].title)
 
-        # The Nancy->Mom rewrite runs after the map, so its output is a
-        # separate string that needs its own translation.
-        nancy_sources = list(ordered)
-        nancy_sources += base_mc_strings
-        for s in nancy_sources:
-            variant = _im_tlx_nancy_variant(s)
-            if variant:
-                for form in _im_tlx_final_form(variant):
-                    add(form)
+        # Every line as it reads in every mode. Plans are built as if Multi-Mod
+        # and Bonus Mod were installed, so their tags survive; _im_tlx_forms()
+        # adds the stripped forms. These plans are throw-away (not cached).
+        flags = (icmod.HAS_MULTIMOD, icmod.HAS_BONUSMOD)
+        icmod.HAS_MULTIMOD = icmod.HAS_BONUSMOD = True
+        try:
+            plans = [icmod._build_plan(icmod.MODES[k]) for k in icmod.MODE_ORDER]
+        finally:
+            icmod.HAS_MULTIMOD, icmod.HAS_BONUSMOD = flags
+        for plan in plans:
+            for kind, node, i, text, short, line, prev, is_mc in scan.lines:
+                if kind == "say":
+                    add(plan.say.get(node, text))
+                else:
+                    items = plan.menu.get(node)
+                    add(items[i][0] if items else text)
+            for msg, text, is_mc in scan.msgs:
+                add(plan.msg.get(msg, text))
+
+        # Follow-up blocks (not part of the scan: they are never replaced).
+        def visit(n):
+            if isinstance(n, renpy.ast.Say) and isinstance(n.what, _im_bi.str):
+                add(n.what)
+            elif isinstance(n, renpy.ast.Menu):
+                for label, _c, _b in n.items:
+                    if label:
+                        add(label)
+        for sp in icmod.FOLLOW_UPS:
+            for n in sp.block:
+                n.get_children(visit)
 
         if include_base:
-            for s in base_strings:
+            for s in base:
                 add(s)
 
-        return ordered, base_strings
+        return ordered, base
 
-    def im_tl_extract(language="german", include_base=False, filename=None):
+    def im_tl_extract(language="German", include_base=False, filename=None):
         """
         Writes <mod>/tl/<language>/dialogue.json, keeping translations that are
         already in the file. Returns a short summary string.
@@ -271,7 +139,13 @@ init -900 python:
                 return ("Eternum-IC tl: %s exists but is unreadable (%r) -- "
                         "refusing to overwrite." % (path, e))
 
-        ordered, base_strings = _im_tlx_collect(include_base=include_base)
+        applied = icmod.RT.applied
+        try:
+            ordered, base_strings = _im_tlx_collect(include_base=include_base)
+        finally:
+            # get_plan() doesn't touch the AST, but be explicit about it.
+            if applied is not None:
+                icmod.apply_plan(applied)
 
         out = {}
         translated = 0
@@ -283,10 +157,27 @@ init -900 python:
                 translated += 1
             out[s] = old
 
-        stale = [
-            k for k in existing
-            if not k.startswith("_") and k not in out and existing.get(k)
-        ]
+        # Translations whose English line the mod no longer shows are never
+        # thrown away: they go to stale.json (merged with earlier runs), so
+        # they can be reused for reworded lines.
+        stale = dict(
+            (k, v) for k, v in existing.items()
+            if not k.startswith("_") and k not in out and v
+        )
+        stale_path = _im_tlx_os.path.join(langdir, "stale.json")
+        if stale:
+            try:
+                if _im_tlx_os.path.exists(stale_path):
+                    with open(stale_path, "r", encoding="utf-8") as f:
+                        merged = _im_tlx_json.load(f) or {}
+                    merged.update(stale)
+                    stale = merged
+                with open(stale_path, "w", encoding="utf-8") as f:
+                    _im_tlx_json.dump(stale, f, ensure_ascii=False, indent=2)
+                    f.write("\n")
+            except Exception as e:
+                return ("Eternum-IC tl: cannot save stale translations to %s (%r) -- "
+                        "%s left untouched." % (stale_path, e, path))
 
         try:
             with open(path, "w", encoding="utf-8") as f:
@@ -297,10 +188,8 @@ init -900 python:
 
         msg = (
             "Eternum-IC tl: wrote %d strings to %s (%d already translated, "
-            "%d base-game lines skipped, %d stale entries dropped)."
+            "%d base-game lines skipped, %d no longer used -> stale.json)."
             % (len(out), path, translated, len(base_strings), len(stale))
         )
         _im_tl_log(msg)
-        if stale:
-            _im_tl_log("Eternum-IC tl: dropped translations for: %r" % (stale[:10],))
         return msg

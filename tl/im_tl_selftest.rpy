@@ -87,17 +87,17 @@ init -1 python:
         say("Filter test (mod replacement must keep [mc] intact):")
 
         # Turn the mod on the way the opt-in menu would.
-        store.annie_incest = True
-        store.annie_mom = True
-        store.annie_sister = True
-        try:
-            _im_sync_adad_alias()
-        except Exception:
-            pass
+        icmod.apply_plan("incest")
+        _st_mode = icmod.MODES["incest"]
+        _st_index = icmod._Index(_st_mode.groups)
+
+        def _st_mod(text):
+            """What the AST carries for `text` in Full Incest (no MC speaker)."""
+            return icmod.transform(text, _st_index, _st_mode, False)[0]
 
         original = ("My name is [mc] [lastname]. I was born in the city of Kredon, "
                     "a relatively small town on the west coast of the United States.")
-        replaced = _in_transform_text(original, resolve_names=False)
+        replaced = _st_mod(original)
         say("  original : %s" % original[:96])
         say("  replaced : %s" % replaced[:96])
         say("  keeps [mc]/[lastname] : %s" % ("[mc]" in replaced and "[lastname]" in replaced))
@@ -108,7 +108,7 @@ init -1 python:
 
         say("-" * 72)
         say("Multi-Mod compatibility (translate before decoration/substitution):")
-        filtered = renpy.config.say_menu_text_filter(original)
+        filtered = renpy.config.say_menu_text_filter(replaced)
         say("  filtered dialogue     : %s" % filtered[:96])
         say("  placeholders preserved: %s" % ("[mc]" in filtered and "[lastname]" in filtered))
         say("  translated in filter  : %s" % (filtered != replaced))
@@ -168,7 +168,7 @@ init -1 python:
             resolved = tl2.lookup_translate(ident, getattr(node, "alternate", None))
             if getattr(resolved, "what", None) != what:
                 continue                      # still shadowed by a block
-            after_mod = _in_transform_text(what, resolve_names=False)
+            after_mod = _st_mod(what)
             translated = renpy.translation.translate_string(after_mod, lang)
             if translated == after_mod:
                 continue                      # no translation for this one

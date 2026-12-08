@@ -73,16 +73,16 @@ init -900 python:
         """
         The forms of `s` that can actually reach the string table.
 
-        The lookup happens on whatever say_menu_text_filter returned, and the
-        mod's filter strips multi-mod tags and runs filter_text_tags() before
-        handing the line on. A line without braces or brackets passes through
-        both untouched, which is the overwhelming majority -- checking for that
-        first keeps the conversion of ~72k blocks fast.
+        The mod strips Multi-Mod / Bonus Mod tags from lines when that mod
+        is missing, so the table may be asked for the line with or without
+        them. A line without braces or brackets has only one form, which is
+        the overwhelming majority -- checking for that first keeps the
+        conversion of ~72k blocks fast.
         """
         if ("{" not in s) and ("[" not in s):
             return (s,)
 
-        f = globals().get("_im_tlx_final_form")
+        f = globals().get("_im_tlx_forms")
         if callable(f):
             try:
                 forms = f(s)

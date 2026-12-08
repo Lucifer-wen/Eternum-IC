@@ -1,16 +1,19 @@
 .vscode/settings.json
-IncestMod.zip
-IncestLables.rpyc
-IncestMod.rpyc
-chat_thumbnails.rpyc
-InfoNames.rpyc
-Eternum-IC.zip
-A_icmod_path.rpyc
+*.zip
 PERFORMANCE.md
+
+# Compiled scripts and Ren'Py caches
+*.rpyc
+*.rpymc
+__pycache__/
+
+# Translations ship as their own download
 tl/German/
 
-# Translation: dev-only tool and build byproducts (not needed at runtime)
+# Translation dev tool and its byproducts
 tl/im_tl_selftest.rpy
-tl/*.rpyc
 tl/*/selftest_out.json
 tl/.vs/
+
+# Release builds (buildMod.bat)
+dist/

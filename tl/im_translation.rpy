@@ -7,7 +7,7 @@
 # Why not plain `translate <lang> strings:` blocks?
 #   Ren'Py keeps one string table per language for the whole game
 #   (renpy.game.script.translator.strings[lang]) and StringTranslator.add()
-#   raises as soon as the same `old` line is registered twice. IncestLables.rpy
+#   raises as soon as the same `old` line is registered twice. labels/*.rpy
 #   re-uses whole scenes from the base game verbatim, so a mod translation and
 #   a base-game translation WILL collide and crash the game on startup.
 #   Writing into the table ourselves lets us define the conflict policy instead.
@@ -102,6 +102,8 @@ init -900 python:
             out[old] = new
         return out
 
+    _IM_TL_NOT_LOADED = ("stale.json", "selftest_out.json")
+
     def _im_tl_load(language, override=None):
         """
         Registers every translation for `language`.
@@ -127,7 +129,10 @@ init -900 python:
         total = 0
 
         try:
-            files = sorted(f for f in _im_tl_os.listdir(langdir) if f.endswith(".json"))
+            # stale.json (no longer used lines) and the self-test output are
+            # work files, not translations.
+            files = sorted(f for f in _im_tl_os.listdir(langdir)
+                           if f.endswith(".json") and f not in _IM_TL_NOT_LOADED)
         except Exception:
             files = []
 
