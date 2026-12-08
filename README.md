@@ -144,7 +144,7 @@ lib/py3-windows-x86_64/python.exe Eternum.py . icmodtest [old IncestMod.rpy]
 
 ## Releasing
 
-1. Set `VERSION` in `core/bootstrap.rpy` (e.g. `3.0.1`), commit, push.
+1. Set `VERSION` in `core/bootstrap.rpy` (e.g. `2.0.1`), commit, push.
 2. `buildMod.bat` – builds `dist/Eternum-IC-<version>.zip` (with a
    `manifest.json`) and `dist/version.json`, to test the zip locally.
 3. `UploadNewRelease.bat` – builds again and publishes tag `v<version>` with

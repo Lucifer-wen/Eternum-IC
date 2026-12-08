@@ -41,7 +41,7 @@ init -950 python in icmod:
     _USER_AGENT = "Eternum-IC-updater"
 
     def version_key(v):
-        """Sortable form of "3.0.1" / "3.1.0-beta" (pre-releases sort first)."""
+        """Sortable form of "2.0.1" / "2.1.0-beta" (pre-releases sort first)."""
         import re
         main, _sep, pre = _bi.str(v).lstrip("vV").partition("-")
         nums = _bi.tuple(_bi.int(x) for x in re.findall(r"\d+", main))

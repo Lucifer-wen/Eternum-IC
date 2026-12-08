@@ -19,7 +19,7 @@ init -999 python in icmod:
 
     # The mod's version. tools/build_mod.py reads it from here, the updater
     # compares it with the latest GitHub release. Bump it before a release.
-    VERSION = "3.0.0"
+    VERSION = "2.0.0"
 
     def _find_root():
         """
