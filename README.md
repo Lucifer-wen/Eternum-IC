@@ -228,8 +228,10 @@ player *has*.
 ### Making a release
 
 The version number is handled for you: if `VERSION` in `core/bootstrap.rpy`
-isn't newer than the latest release (tag `v<version>`), both tools raise it to
-the next patch version (`2.0.0` -> `2.0.1`). For a bigger step write it there
+isn't newer than the latest release on GitHub (asked live, plus the tags
+`v<version>`), both tools raise it to the next patch version
+(`2.0.0` -> `2.0.1`). `UploadNewRelease.bat` asks GitHub again right before
+uploading and stops if someone released in the meantime. For a bigger step write it there
 by hand (e.g. `2.1.0`) - a version that is already newer is kept.
 
 1. Commit and push your changes.

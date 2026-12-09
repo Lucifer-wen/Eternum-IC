@@ -7,8 +7,10 @@ release, together with version.json for the in-game updater:
     tag v<version>  ·  Eternum-IC-<version>.zip  ·  version.json
 
 The version is set automatically (see tools/build_mod.py): if VERSION in
-core/bootstrap.rpy isn't newer than the latest release, it is raised to the
-next patch version. That change is committed ("Set version to <x>") and
+core/bootstrap.rpy isn't newer than the latest release on GitHub (asked live
+from the GitHub API), it is raised to the next patch version. GitHub is asked
+again right before uploading; if someone released in the meantime, nothing
+is uploaded. That change is committed ("Set version to <x>") and
 pushed after you confirm, then the release is made from that commit.
 
 Refuses to run if there are uncommitted changes (other than that VERSION
@@ -187,15 +189,17 @@ def main():
             raise ReleaseError("you chose the account %s, but the login belongs to %s. %s"
                                % (user, login, hint))
 
-        r = requests.get("https://github.com/%s/releases/latest/download/version.json" % repo, timeout=30)
-        latest = r.json().get("version") if r.status_code == 200 else None
+        # Newest release on GitHub (asked live, every release counts), so the
+        # new one always gets the next number.
+        latest = build_mod.github_latest(s)
 
         # The key that signs must be one the players' updaters know: those of
         # the latest released version (the version they have).
         trusted = {}
-        if latest:
+        published = build_mod.latest_tag(fetch=True)
+        if published:
             try:
-                trusted = release_key.trusted_keys(git("show", "v%s:core/updater.rpy" % latest))
+                trusted = release_key.trusted_keys(git("show", "v%s:core/updater.rpy" % published))
             except (ReleaseError, release_key.KeyError_):
                 trusted = {}
         signer, seed = release_key.unlock()
@@ -254,6 +258,18 @@ def main():
                 build_mod.write_version(bumped_from)
             print("Cancelled - nothing committed or uploaded.")
             return 1
+
+        # Ask GitHub again right before uploading: someone may have released
+        # while this one was being built or waiting for "y".
+        now = build_mod.github_latest(s)
+        taken = s.get("%s/repos/%s/releases/tags/%s" % (API, repo, tag), timeout=30).status_code == 200
+        if taken or (now and build_mod.version_key(now) >= build_mod.version_key(version)):
+            if bumped_from:
+                build_mod.write_version(bumped_from)
+            raise ReleaseError("meanwhile %s was released on GitHub - nothing was uploaded. "
+                               "Pull the newest changes and start again; it will then take %s."
+                               % ("v" + now if now else tag, build_mod.next_version(now or version)))
+        print("  latest on GitHub still %s - uploading %s" % (now or "-", tag))
 
         if commit_version:
             git("add", "--", BOOTSTRAP_REL)

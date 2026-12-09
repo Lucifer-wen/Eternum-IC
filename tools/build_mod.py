@@ -7,8 +7,8 @@ Builds the release zip from the mod folder:
     dist/version.json               what the in-game updater reads
 
 The version comes from VERSION in core/bootstrap.rpy and is set there
-automatically: if it isn't newer than the latest released version (git tags
-v<x.y.z>), it becomes that version with the last number raised by one
+automatically: if it isn't newer than the latest released version (asked
+live from GitHub's releases, plus the git tags v<x.y.z>), it becomes that version with the last number raised by one
 (2.0.0 -> 2.0.1). For a bigger step write it by hand (e.g. 2.1.0) - a
 version that is already newer is kept. Only files that git
 knows (committed or new, not ignored) and that players need are packed:
@@ -87,8 +87,50 @@ def latest_tag(fetch=True):
         except BuildError:
             pass  # offline: the local tags have to do
     tags = [t[1:] for t in git("tag", "--list", "v*").split()
-            if re.match(r"^v\d+(\.\d+)*(-[\w.]+)?$", t)]
+            if TAG_RE.match(t)]
     return max(tags, key=version_key) if tags else None
+
+
+TAG_RE = re.compile(r"^v\d+(\.\d+)*(-[\w.]+)?$")
+
+
+def repo_name():
+    """owner/name of the GitHub repository origin points to."""
+    url = git("remote", "get-url", "origin").strip()
+    m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    if not m:
+        raise BuildError("origin is not a GitHub repository: %s" % url)
+    return m.group(1)
+
+
+def github_latest(session=None):
+    """
+    Highest version released on GitHub (all releases, drafts included when
+    `session` is logged in), straight from the GitHub API. Raises BuildError
+    if GitHub can't be asked.
+    """
+    try:
+        import requests
+    except ImportError:
+        raise BuildError("the 'requests' package is missing - run it with the .bat file")
+    get = session.get if session is not None else requests.get
+    url = "https://api.github.com/repos/%s/releases" % repo_name()
+    versions = []
+    page = 1
+    while True:
+        try:
+            r = get(url, params={"per_page": 100, "page": page}, timeout=30,
+                    headers={"Accept": "application/vnd.github+json"})
+        except requests.RequestException as e:
+            raise BuildError("could not ask GitHub for the latest release: %s" % e)
+        if r.status_code != 200:
+            raise BuildError("could not ask GitHub for the latest release (%s)" % r.status_code)
+        items = r.json()
+        versions += [rel["tag_name"][1:] for rel in items if TAG_RE.match(rel.get("tag_name") or "")]
+        if len(items) < 100:
+            break
+        page += 1
+    return max(versions, key=version_key) if versions else None
 
 
 def ensure_version(latest=None, fetch=True):
@@ -189,7 +231,13 @@ def build(quiet=False):
 
 def main():
     try:
-        version, old = ensure_version()
+        try:
+            latest = github_latest()
+            print("Latest release on GitHub: %s" % (latest or "-"))
+        except BuildError as e:
+            latest = None
+            print("(%s - using the git tags)" % e)
+        version, old = ensure_version(latest)
         if old:
             print("VERSION %s -> %s (core/bootstrap.rpy)\n" % (old, version))
         build()
