@@ -2,7 +2,7 @@
 
 A mod for Eternum 0.9.5 (Ren'Py 8.3) that changes how the MC is related to
 Nancy, Penelope, Dalia and Annie. The player picks a mode when a new game
-starts; it can be changed any time under **Preferences → IC-Mod**.
+starts; it can be changed any time under **Preferences → IC-MOD**.
 
 | Mode | Map groups | Nancy→Mom in MC lines | Family last name |
 |---|---|---|---|
@@ -26,15 +26,19 @@ core/        the engine
   patcher      applies a mode by rewriting the loaded script
   runtime      keeps the script in step with the saved mode, opt-in at start
   updater      opt-in updates from the GitHub releases
-compat/      Multi-Mod / Bonus Mod detection, translation filter
-ui/          opt-in menu, settings screen, update prompt, last names, presplash
+compat/      Multi-Mod / Bonus Mod detection, translation filter, old saves
+ui/          opt-in menu, settings screen, update prompt, feedback / bug
+             report window, last names, presplash
 maps/        what each mode changes: maps/<group>/chNN.rpy + labels.rpy
 labels/      whole scenes that replace a game label
 assets/      pictures and fonts
 tl/          translations of the mod (see tl/README.md)
 dev/         developer tools, self-test, map check (not in the release zip)
-tools/       release build/upload, converter for the maps of mod 1.x
-buildMod.bat, UploadNewRelease.bat   see "Releasing"
+tools/       release build/upload, release keys, converter for mod 1.x maps
+server/      report-worker: receives the anonymous reports (not in the zip)
+.github/     issue forms for feedback and bug reports
+buildMod.bat, UploadNewRelease.bat, ReleaseKey.bat   see "Releasing"
+HOW-TO-RELEASE.md   release guide for non-coders
 ```
 
 ## Updates
@@ -48,7 +52,7 @@ Off until the player switches on **Check online** in the IC-Mod settings
   reloads and continues where it was.
 
 The check is one small download (`version.json` of the latest release) at
-game start. An update is only installed if the download's checksum and every
+game start; **Check now** asks again at any time. An update is only installed if the download's checksum and every
 file in it match; files of the old version that the new one doesn't have are
 removed, files that aren't part of a release (translations, your own files)
 are never touched, and if anything fails, everything is restored.
@@ -178,7 +182,8 @@ In the IC-Mod settings (Preferences → IC-MOD, top right):
   in a running game it continues there at the chapter's start, from the main
   menu it starts a new game there. Music and sounds are stopped (volumes
   back to normal). Choices of skipped chapters keep their start values.
-* **F10 reloads the scripts.**
+* **F10 reloads scripts** – when switched on, F10 reloads the scripts
+  without restarting the game.
 
 From a console in the game folder:
 
@@ -231,12 +236,15 @@ The version number is handled for you: if `VERSION` in `core/bootstrap.rpy`
 isn't newer than the latest release on GitHub (asked live, plus the tags
 `v<version>`), both tools raise it to the next patch version
 (`2.0.0` -> `2.0.1`). `UploadNewRelease.bat` asks GitHub again right before
-uploading and stops if someone released in the meantime. For a bigger step write it there
-by hand (e.g. `2.1.0`) - a version that is already newer is kept.
+uploading and stops if someone released in the meantime. For a bigger step
+write it there by hand (e.g. `2.1.0`) - a version that is already newer is
+kept.
 
 1. Commit and push your changes.
-2. `buildMod.bat` – sets the version, builds `dist/Eternum-IC-<version>.zip`
-   (with a `manifest.json`) and `dist/version.json`, to test the zip locally.
+2. `buildMod.bat` (optional) – sets the version, builds
+   `dist/Eternum-IC-<version>.zip` (with a `manifest.json`) and
+   `dist/version.json`, to test the zip locally. The changed `VERSION` line
+   needn't be committed - `UploadNewRelease.bat` does that.
 3. `UploadNewRelease.bat` – unlocks your release key (password at most once
    a month), sets the version, builds again, signs `version.json`, shows the
    GitHub account and asks. On "y" it commits and pushes the new version
