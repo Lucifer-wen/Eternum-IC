@@ -140,11 +140,18 @@ def main():
                 trusted = {}
         signer, seed = release_key.unlock()
         public = release_key.b64(release_key.public_of(seed))
+        sign_name, sign_seed = signer, seed
         if trusted and trusted.get(signer) != public:
-            raise ReleaseError(
-                "your release key (%s) is not trusted by players yet - the latest release %s "
-                "trusts: %s. Someone listed there must make the release that adds your key."
-                % (signer, latest, ", ".join(sorted(trusted))))
+            # After "I lost my key": the recovery code signs this one release,
+            # which brings the new key to the players.
+            rec = release_key.recovery_session()
+            if rec and trusted.get(rec[0]) == release_key.b64(release_key.public_of(rec[1])):
+                sign_name, sign_seed = rec
+            else:
+                raise ReleaseError(
+                    "your release key (%s) is not trusted by players yet - the latest release %s "
+                    "trusts: %s. Someone listed there must make the release that adds your key."
+                    % (signer, latest, ", ".join(sorted(trusted))))
         if release_key.trusted_keys().get(signer) != public:
             raise ReleaseError("your key (%s) is not in RELEASE_KEYS of core/updater.rpy - "
                                "without it players won't accept your next releases. "
@@ -161,8 +168,9 @@ def main():
         if untracked:
             raise ReleaseError("files not committed: " + ", ".join(untracked))
         info["url"] = "https://github.com/%s/releases/download/%s/%s" % (repo, tag, info["zip"])
-        info = release_key.sign_info(info, signer, seed)
-        if release_key.verify_info(info, {signer: public}) != signer:
+        info = release_key.sign_info(info, sign_name, sign_seed)
+        sign_public = release_key.b64(release_key.public_of(sign_seed))
+        if release_key.verify_info(info, {sign_name: sign_public}) != sign_name:
             raise ReleaseError("signing failed")
         version_json = json.dumps(info, indent=1).encode("utf-8")
         commit_version = bootstrap_modified()
@@ -170,7 +178,11 @@ def main():
         print("Release Eternum-IC %s" % version)
         print("  repository : %s" % repo)
         print("  GitHub user: %s" % login)
-        print("  signed by  : %s%s" % (signer, "" if trusted else "  (first signed release)"))
+        if sign_name != signer:
+            note = "  (recovery code - brings your new key to players)"
+        else:
+            note = "" if trusted else "  (first signed release)"
+        print("  signed by  : %s%s" % (sign_name, note))
         print("  latest now : %s" % (latest or "-"))
         if commit_version:
             print("  commit     : new commit \"Set version to %s\" on %s, pushed first" % (version, head[:10]))
@@ -222,6 +234,8 @@ def main():
             print("  (draft removed again)")
             raise
 
+        if sign_name != signer:
+            release_key.clear_recovery_session()
         print("\nPublished: %s" % r.json()["html_url"])
         return 0
 

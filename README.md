@@ -200,27 +200,30 @@ lib/py3-windows-x86_64/python.exe Eternum.py . icmodtest [old IncestMod.rpy]
 
 ### Release keys (once per person)
 
+**Step-by-step guide for everyone, no coding needed: [HOW-TO-RELEASE.md](HOW-TO-RELEASE.md).**
+
 Collaborators can create releases on GitHub - and so could anyone with a
 stolen login. That alone must not reach players, so releases are signed and
 the updater checks the signature against `RELEASE_KEYS` of the version the
-player *has*:
+player *has*.
 
-1. `ReleaseKey.bat setup` – creates your key, asks for a password (twice)
-   and adds your public key to `RELEASE_KEYS` in core/updater.rpy. Commit
-   and push that.
-2. Your key counts for players once a release containing it is out, signed
-   by someone already trusted (the very first signed release: anyone).
-   Removing a line from `RELEASE_KEYS` withdraws that key with the next
-   release.
-3. The password is asked once; the key then stays unlocked for this Windows
-   user (DPAPI) and locks after **30 days without a release**.
-   `ReleaseKey.bat status` / `forget` (lock now) / `public` (your key line,
-   to send to someone who can commit it).
-
-The key file is `%APPDATA%\Eternum-IC\release_key.json`, encrypted with
-the password. **Back it up and keep the password** - without both you can't
-sign anymore, and if nobody can, players' updaters accept no new release
-(they'd have to update by hand once).
+* Double-click `ReleaseKey.bat` for a menu: set up your key (password, plus
+  a recovery code to print), status, copy your public key line, new recovery
+  code, "I lost my key", lock now. (Also as `ReleaseKey.bat setup | status |
+  public | recovery | recover | forget`.)
+* `setup` adds your public key to `RELEASE_KEYS` in core/updater.rpy (and
+  `<name>-recovery` for the recovery code). Commit that - or send the line to
+  someone who can. It counts for players once a release containing it is out,
+  signed by someone already trusted (the very first signed release: anyone).
+  Removing the lines withdraws a key with the next release.
+* The password is asked once; the key then stays unlocked for this Windows
+  user (DPAPI) and locks after **30 days without a release**.
+* Key file: `%APPDATA%\Eternum-IC\release_key.json`, encrypted with the
+  password - back it up. Lost it or the password: "I lost my key" with the
+  recovery code makes a new key, and the next release is signed with the
+  recovery code once, so players accept the new key. Without key and
+  recovery code (and no one else trusted), players' updaters accept no new
+  release - they'd have to update by hand once.
 
 ### Making a release
 
