@@ -53,6 +53,7 @@ init -950 python in icmod:
     # ("ReleaseKey.bat setup") adds yours. Empty: updates are not checked
     # (only until the first signed release).
     RELEASE_KEYS = _bi.dict((
+        ("Lucifer-wen", "RjQvUA+QGJgyiMLj6Ca1wH4b6mDiWkWGsO+nKLYKcP0="),
     ))
 
     def signed_by(info):
