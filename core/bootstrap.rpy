@@ -21,7 +21,7 @@ init -999 python in icmod:
     # compares it with the latest GitHub release. buildMod.bat and
     # UploadNewRelease.bat raise it automatically (2.0.0 -> 2.0.1); set it by
     # hand only for a bigger step (e.g. 2.1.0).
-    VERSION = "2.0.1"
+    VERSION = "2.0.2"
 
     def _find_root():
         """
