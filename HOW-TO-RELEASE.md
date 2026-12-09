@@ -50,10 +50,13 @@ cloud is safe.
 
 1. All changes must be committed and pushed (ask a coder if you're unsure).
 2. Double-click **`UploadNewRelease.bat`**.
-3. If it asks for your password: type it. It is asked **at most once a
+3. It asks for your **GitHub account**: type your GitHub user name the first
+   time. It is remembered, so next time just press Enter. If a browser window
+   opens, sign in to GitHub with that account.
+4. If it asks for your password: type it. It is asked **at most once a
    month** - after that your key stays unlocked on this computer for 30 days
    after your last release.
-4. Check what it shows (version, your GitHub name), type `y`, press Enter.
+5. Check what it shows (version, your GitHub name), type `y`, press Enter.
 
 Done - players get the update the next time they start the game.
 

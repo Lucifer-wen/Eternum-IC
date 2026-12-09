@@ -14,9 +14,13 @@ pushed after you confirm, then the release is made from that commit.
 Refuses to run if there are uncommitted changes (other than that VERSION
 line), or the commit isn't pushed yet - the release must match GitHub.
 
-Login: the token git already uses for github.com (Git Credential Manager),
-or the GITHUB_TOKEN / GH_TOKEN environment variable. The account is shown
-and must be confirmed before anything is uploaded.
+Login: it asks which GitHub account to use (remembered for next time in
+%APPDATA%/Eternum-IC/release_account.txt, Enter keeps it; or set
+GITHUB_USER) and gets that account's login from the Git Credential Manager -
+a browser window opens if that account isn't signed in yet. A token in
+GITHUB_TOKEN / GH_TOKEN is used instead if set. The version commit is pushed
+as that account too. The account is shown and must be confirmed before
+anything is uploaded.
 
 The release is created as a draft, the files are uploaded, and only then is
 it published - players never see a release without its files.
@@ -67,15 +71,62 @@ def repo_name():
     return m.group(1)
 
 
-def token():
+USER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
+
+
+def account_file():
+    return os.path.join(release_key._appdir("APPDATA", "~"), "release_account.txt")
+
+
+def account():
+    """The GitHub account to release as: GITHUB_USER, or asked (remembered)."""
+    user = os.environ.get("GITHUB_USER", "").strip()
+    if user:
+        if not USER_RE.match(user):
+            raise ReleaseError("GITHUB_USER is not a valid GitHub name: %r" % user)
+        return user
+    saved = ""
+    try:
+        with open(account_file(), encoding="utf-8") as f:
+            saved = f.read().strip()
+    except OSError:
+        pass
+    while True:
+        if saved:
+            prompt = "GitHub account to release as [%s, Enter = keep]: " % saved
+        else:
+            prompt = "GitHub account to release as: "
+        user = input(prompt).strip() or saved
+        if USER_RE.match(user):
+            break
+        print("  Type your GitHub user name (letters, digits and -), e.g. Lucifer-wen.")
+    if user != saved:
+        with open(account_file(), "w", encoding="utf-8") as f:
+            f.write(user + "\n")
+    return user
+
+
+def token(user):
     for var in ("GITHUB_TOKEN", "GH_TOKEN"):
         if os.environ.get(var):
             return os.environ[var]
-    out = git("credential", "fill", input="protocol=https\nhost=github.com\n\n")
+    out = git("credential", "fill",
+              input="protocol=https\nhost=github.com\nusername=%s\n\n" % user)
     for line in out.splitlines():
         if line.startswith("password="):
             return line[len("password="):]
-    raise ReleaseError("no GitHub login found (set GITHUB_TOKEN or push once with git)")
+    raise ReleaseError("no GitHub login found for %s (sign in when the browser asks, "
+                       "or set GITHUB_TOKEN)" % user)
+
+
+def push_as(user, repo):
+    """Push HEAD to its upstream branch with `user`'s login, not git's default one."""
+    branch = git("rev-parse", "--abbrev-ref", "@{u}").split("/", 1)[1]   # origin/main -> main
+    git("push", "https://%s@github.com/%s.git" % (user, repo), "HEAD:refs/heads/" + branch)
+    try:
+        git("fetch", "--quiet")  # so origin/<branch> knows the new commit
+    except ReleaseError:
+        pass
 
 
 BOOTSTRAP_REL = "core/bootstrap.rpy"
@@ -116,9 +167,10 @@ def main():
     try:
         repo = repo_name()
         head = check_tree()
+        user = account()
 
         s = requests.Session()
-        s.headers.update({"Authorization": "Bearer " + token(),
+        s.headers.update({"Authorization": "Bearer " + token(user),
                           "Accept": "application/vnd.github+json",
                           "User-Agent": "Eternum-IC-release"})
 
@@ -126,6 +178,13 @@ def main():
         if r.status_code != 200:
             raise ReleaseError("GitHub login failed (%s)" % r.status_code)
         login = r.json()["login"]
+        if login.lower() != user.lower():
+            if os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"):
+                hint = "GITHUB_TOKEN / GH_TOKEN holds a token of %s - remove it or use one of %s." % (login, user)
+            else:
+                hint = "Run it again and type %s, or sign in as %s when the browser asks." % (login, user)
+            raise ReleaseError("you chose the account %s, but the login belongs to %s. %s"
+                               % (user, login, hint))
 
         r = requests.get("https://github.com/%s/releases/latest/download/version.json" % repo, timeout=30)
         latest = r.json().get("version") if r.status_code == 200 else None
@@ -198,7 +257,7 @@ def main():
         if commit_version:
             git("add", "--", BOOTSTRAP_REL)
             git("commit", "-m", "Set version to %s" % version)
-            git("push")
+            push_as(user, repo)
             head = git("rev-parse", "HEAD")
             print("  committed and pushed %s" % head[:10])
 
