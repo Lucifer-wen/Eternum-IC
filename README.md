@@ -53,7 +53,18 @@ file in it match; files of the old version that the new one doesn't have are
 removed, files that aren't part of a release (translations, your own files)
 are never touched, and if anything fails, everything is restored.
 
-A git checkout (a developer install) never updates itself.
+A git checkout (a developer install) never updates itself. Instead the
+settings page has an **Update test**: it runs the real installer on a copy in
+`icmod_update_test/` next to the game folder (outside `game/`, so Ren'Py
+doesn't load it) and writes `icmod_update_test.txt`:
+
+* **Latest release** – your working copy -> the latest GitHub release.
+* **Local build** – the latest release -> `dist/` from `buildMod.bat`; this
+  is what players get once you upload it (it also checks that the version is
+  newer, or the updater wouldn't offer it).
+
+Both also force a failure at the last step on a second copy and check that
+every file is restored. Not covered: the reload of the running game.
 
 ## How it works
 
@@ -89,6 +100,10 @@ icmod map mom:
         "My brother disappeared." after "Our...":
             show train 6 with dis
             a "Follow-up lines are normal Ren'Py."
+
+    "A line that stays as it is.":
+        same after "The line before it":
+            a "Injected after the original line."
 ```
 
 * Write the original line exactly as in the game (copy it from the script).
@@ -122,8 +137,28 @@ In the IC-Mod settings (Preferences → IC-MOD, top right):
     while you play forward; otherwise at the end of `maps/<group>/chNN.rpy`
   * a line from the mod's own files (`labels/`, follow-ups) → edited in place
 
-  New entries only get `after "..."` / `at script:line` when the line exists
-  more than once. If a file was changed on disk meanwhile, nothing is written.
+  * **Applies** – the condition: *Everywhere*, *After "previous line"* or
+    *Only here* (`at script:line`). Preselected: none if the line exists only
+    once, else the one that tells it apart. Works for existing replacements too.
+  * **Inject after this line** – lines that play after the line, written as
+    its follow-up block; unchanged text is written as `same`. Made for people
+    who don't program: buttons add a line (speakers, narration, picture,
+    pause, condition, scene), dialogue can be typed as `Nancy: Hello` (written
+    as `n "Hello"`), and every problem is explained in plain words with an
+    example (unknown speaker, missing quote or colon, wrong indentation,
+    label or picture that doesn't exist, ...). The scripts reload afterwards
+    and the game stays at the line.
+  * Hovering any option explains it in the info line.
+  * `[variables]` and `{tags}` are highlighted; hovering one explains it.
+    Descriptions of the game's variables: `dev/textvars.rpy` (without one the
+    current value is shown).
+  * **Open file** opens the map file at the place it writes to.
+
+  If a file was changed on disk meanwhile, nothing is written.
+* **Jump to chapter** – 1 ... 9 (later chapters are found by themselves):
+  in a running game it continues there at the chapter's start, from the main
+  menu it starts a new game there. Music and sounds are stopped (volumes
+  back to normal). Choices of skipped chapters keep their start values.
 * **F10 reloads the scripts.**
 
 From a console in the game folder:

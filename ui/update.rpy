@@ -24,6 +24,10 @@ screen icmod_update_watch():
     # something is pending, so it costs nothing otherwise.
     if icmod.update_poll_needed():
         timer 1.0 repeat True action Function(icmod.update_poll, _update_screens=False)
+    # Update test of developer installs (core/updater.rpy): refreshes the
+    # settings page while it runs and announces the result.
+    if icmod.UPT.busy or icmod.UPT.unseen:
+        timer 0.5 repeat True action Function(icmod.update_test_poll)
 
 screen icmod_update_offer():
     modal True

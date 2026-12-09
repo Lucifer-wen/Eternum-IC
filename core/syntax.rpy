@@ -20,6 +20,10 @@
 #               show train 6 with dis
 #               a "Any Ren'Py statement works here."
 #
+#       "Line that stays as it is":              # inject only, see below
+#           same after "Previous line":
+#               a "Injected after the original line."
+#
 #   The first variant whose conditions fit wins. A variant without `at` /
 #   `after` fits everywhere, so put it last.
 #
@@ -31,9 +35,47 @@
 #                    survives game updates. Write TEXT as in the ORIGINAL game.
 #   Several places: `at A or B`, `after "x" or "y"`. Both together: both must fit.
 #
-#   The follow-up runs after the player clicks through the line, then the game
-#   continues where it was. It is real Ren'Py script: rollback, saving and
-#   translation work as everywhere else.
+# ── Injecting: follow-up blocks ─────────────────────────────────────────────
+#
+#   A colon after a variant opens a follow-up block: it runs after the player
+#   clicks through the line, then the game continues with the line that came
+#   next in the original. This is how new dialogue, images or whole scenes
+#   are injected. It is real Ren'Py script: rollback, saving and translation
+#   work as everywhere else.
+#
+#   `same` instead of the new text keeps the line as it is - for injecting
+#   after a line without changing it:
+#
+#       "Original line":
+#           same after "Line right before it":
+#               show nancy smile with dis
+#               n "A line that the game doesn't have."
+#               mc "And an answer."
+#
+#   What a follow-up block can do:
+#     * any dialogue, show/scene/hide, play, pause, `$ x = ...`
+#     * conditions on the game state - plain Ren'Py `if`:
+#           same after "...":
+#               if nancy_pts >= 3:
+#                   n "Only for players who chose her."
+#     * whole scenes: write them as a label in labels/ and `call` it; the
+#       label ends with `return`:
+#           same after "...":
+#               call my_new_scene_mod
+#     * a menu - every choice block returns here at its end.
+#   Don't `jump` out of a follow-up unless the scene never comes back: the
+#   game expects to return to the next original line.
+#
+#   `same` without a block keeps the original line at that place, e.g. to
+#   exempt one place from a variant that replaces the line everywhere else:
+#
+#       "Hi, Nancy.":
+#           same at script3:120
+#           "Hi, Mom."
+#
+#   In the game, Active rewrite (developer tools) writes all of this for you:
+#   F8 -> text, "Applies" (the at/after condition) and "Inject after this
+#   line" (the follow-up block).
 #
 # ── icmod labels <group>: ───────────────────────────────────────────────────
 #
@@ -81,7 +123,10 @@ python early in icmod:
 
     def _parse_variant(l):
         loc = l.get_location()
-        new = l.require(l.string, "the new text in quotes")
+        if l.keyword("same"):
+            new = None      # filled in with the original by parse_map
+        else:
+            new = l.require(l.string, "the new text in quotes, or `same`")
         at = ()
         after = ()
         while True:
@@ -117,7 +162,10 @@ python early in icmod:
             variants = []
             vl = bl.subblock_lexer()
             while vl.advance():
-                variants.append(_parse_variant(vl))
+                v = _parse_variant(vl)
+                if v[0] is None:
+                    v = (old,) + v[1:]
+                variants.append(v)
             entries.append((old, _bi.tuple(variants), loc))
         return (group, entries)
 

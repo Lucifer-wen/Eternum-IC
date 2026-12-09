@@ -96,6 +96,21 @@ screen icmod_settings():
                 text _("F8 edits the line on screen and writes it into the map files.") style "icmod_note"
                 textbutton _("F10 reloads scripts") action ToggleField(persistent, "icmod_reload_key")
 
+                null height 20
+                label _("Jump to chapter")
+                hbox:
+                    spacing 14
+                    box_wrap True
+                    for _icmod_n, _icmod_label in icmod.chapters():
+                        textbutton _icmod_n:
+                            style "icmod_update_button"
+                            action Function(icmod.jump_to_chapter, _icmod_label)
+                text (_("Starts a new game at that chapter.") if main_menu else
+                      _("Continues this game at the start of that chapter (your choices so far stay).")):
+                    style "icmod_note"
+                text _("Choices from chapters you skip keep their start values."):
+                    style "icmod_note"
+
     # Right panel: updates.
     vbox:
         xpos 1300
@@ -131,6 +146,49 @@ screen icmod_settings():
                     sensitive not icmod.UP.busy
                 if icmod.UP.state == "available":
                     textbutton _("Update now") action Function(icmod.update_install)
+
+        if not icmod.updates_allowed():
+            # Developer installs: the real installer, run on a copy outside
+            # game/ (core/updater.rpy, "update test").
+            null height 30
+            vbox:
+                style_prefix "check"
+                label _("Update test")
+            text _("Installs an update into a copy in icmod_update_test/ next to the game folder. Your files here are not touched."):
+                style "icmod_note"
+                xpos 0
+                xmaximum 470
+            null height 6
+            vbox:
+                spacing 2
+                style_prefix "icmod_update"
+                textbutton _("Latest release"):
+                    action Function(icmod.update_test, "release")
+                    sensitive not icmod.UPT.busy
+                text _("your working copy -> the release on GitHub"):
+                    style "icmod_note"
+                    xpos 0
+                textbutton _("Local build"):
+                    action Function(icmod.update_test, "local")
+                    sensitive not icmod.UPT.busy
+                text _("latest release -> dist/ (run buildMod.bat first)"):
+                    style "icmod_note"
+                    xpos 0
+            if icmod.UPT.message:
+                null height 8
+                text icmod.UPT.message:
+                    style "icmod_note"
+                    xpos 0
+                    xmaximum 470
+                    substitute False
+                    color ("#00cc99" if icmod.UPT.state == "passed" else
+                           "#ff6060" if icmod.UPT.state == "failed" else "#8c8c8c")
+            if icmod.UPT.report and not icmod.UPT.busy:
+                hbox:
+                    spacing 40
+                    style_prefix "icmod_update"
+                    textbutton _("Report") action Function(icmod.open_path, icmod.UPT.report)
+                    textbutton _("Sandbox") action Function(icmod.open_path, icmod.update_test_dir())
 
     # Same RETURN button as the game's own menus.
     default return_h = None

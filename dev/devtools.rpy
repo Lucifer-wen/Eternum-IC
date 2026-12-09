@@ -8,6 +8,8 @@
 #   skip stop  skipping (Ctrl/Tab) halts at every changed line
 #   F10        reloads the scripts without restarting the game
 #   rewrite    F8 / "Rewrite" button edits the current line (dev/rewrite.rpy)
+#   chapters   "Jump to chapter" starts a chapter right away - in the running
+#              game (its variables stay) or, from the main menu, in a new one
 ################################################################################
 
 init -900 python in icmod:
@@ -47,6 +49,38 @@ init -900 python in icmod:
                 and RW.ctx is None
                 and _bi.isinstance(current_node(), _Say))
 
+    # Where each chapter of the game starts (script.rpy, script2.rpy, ...).
+    # New chapters (update10, ...) are found by themselves.
+    _CHAPTER_LABELS = (("1", "start"), ("2", "versiontwo"), ("3", "versionthree"))
+
+    def chapters():
+        rv = [c for c in _CHAPTER_LABELS if renpy.has_label(c[1])]
+        for n in _bi.range(4, 40):
+            if renpy.has_label("update%02d" % n):
+                rv.append((_bi.str(n), "update%02d" % n))
+        return rv
+
+    class _Jump(_bi.object):
+        target = None
+
+    JUMP = _Jump()
+
+    def reset_audio():
+        """Stops every sound/music channel and sets its volume back to 1.0,
+        as at the start of a game (chapters that need other volumes set them
+        at their start)."""
+        for c in _bi.list(renpy.audio.audio.all_channels):
+            try:
+                renpy.music.stop(channel=c.name, fadeout=0)
+                renpy.music.set_volume(1.0, delay=0, channel=c.name)
+            except Exception as e:
+                log("reset_audio %s: %r", c.name, e)
+
+    def jump_to_chapter(label):
+        """Leaves the menus and starts `label` (see label icmod_dev_jump)."""
+        JUMP.target = label
+        renpy.jump_out_of_context("icmod_dev_jump")
+
     def reload_scripts():
         renpy.notify("Reloading scripts...")
         renpy.reload_script()
@@ -55,6 +89,17 @@ init -900 python in icmod:
     renpy.config.interact_callbacks[:] = [
         cb for cb in renpy.config.interact_callbacks if not _bi.getattr(cb, "icmod", False)]
     renpy.config.interact_callbacks.append(_skip_stop)
+
+label icmod_dev_jump:
+    # From the main menu this is a new game: ask for the mode first.
+    $ icmod.RT.game_started = True
+    if icmod.mode is None:
+        $ icmod.choose_mode()
+    $ renpy.block_rollback()
+    # Music and loops of the scene we come from must not play on.
+    $ icmod.reset_audio()
+    $ renpy.notify("Jumped to %s" % icmod.JUMP.target)
+    $ renpy.jump(icmod.JUMP.target)
 
 screen icmod_dev_overlay():
     zorder 200
