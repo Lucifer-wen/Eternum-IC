@@ -20,6 +20,13 @@
 #   version.json            {"version", "zip", "url", "sha256", "size"}
 #   Eternum-IC-<v>.zip      Eternum-IC/... + Eternum-IC/manifest.json
 #                           (version + sha256 of every file)
+# Every release is signed (tools/release_key.py): version.json carries
+# "signer" and "sig", an Ed25519 signature over the rest of it (which holds
+# the zip's sha256). An update is only offered and installed if one of
+# RELEASE_KEYS below signed it - creating a release on GitHub (collaborators,
+# a stolen login) is not enough. New keys only count once a release that
+# contains them is installed, so a key can't be slipped in with an update.
+#
 # The check reads releases/latest/download/version.json (one small request,
 # no GitHub API rate limit). An update is only installed if the zip's hash
 # matches version.json and every file matches the manifest. Files of the old
@@ -41,6 +48,32 @@ init -950 python in icmod:
     VERSION_URL = "https://github.com/%s/releases/latest/download/version.json" % UPDATE_REPO
     _MAX_ZIP = 200 * 1024 * 1024
     _USER_AGENT = "Eternum-IC-updater"
+
+    # Public keys of the people who may release: tools/release_key.py
+    # ("ReleaseKey.bat setup") adds yours. Empty: updates are not checked
+    # (only until the first signed release).
+    RELEASE_KEYS = _bi.dict((
+    ))
+
+    def signed_by(info):
+        """Name of the RELEASE_KEYS key that signed version.json `info`, None if
+        none did, "" if no keys are configured (nothing to check)."""
+        if not RELEASE_KEYS:
+            return ""
+        import base64, ecdsa
+        sig = info.get("sig")
+        if not _bi.isinstance(sig, _bi.str):
+            return None
+        data = _json.dumps(_bi.dict((k, v) for k, v in info.items() if k not in ("sig", "signer")),
+                           sort_keys=True, separators=(",", ":")).encode("utf-8")
+        for name, pub in RELEASE_KEYS.items():
+            try:
+                vk = ecdsa.VerifyingKey.from_string(base64.b64decode(pub), curve=ecdsa.Ed25519)
+                if vk.verify(base64.b64decode(sig), data):
+                    return name
+            except Exception:
+                continue
+        return None
 
     def version_key(v):
         """Sortable form of "2.0.1" / "2.1.0-beta" (pre-releases sort first)."""
@@ -101,6 +134,12 @@ init -950 python in icmod:
                 return
             if skip == info["version"] and not manual:
                 _set("current", "Version %s skipped." % info["version"])
+                return
+            if signed_by(info) is None:
+                log("update %s refused: not signed by a trusted key (signer %r)",
+                    info["version"], info.get("signer"))
+                _set("error", "Version %s is not signed by the mod's authors - not installed. "
+                              "Please report this on GitHub." % info["version"])
                 return
             UP.info = info
             UP.offered = False
@@ -253,6 +292,8 @@ init -950 python in icmod:
     def _install_worker(info):
         _set("downloading", "Downloading %s..." % info["version"])
         try:
+            if signed_by(info) is None:
+                raise ValueError("the update is not signed by the mod's authors")
             data = _download(info)
             report = _install(info, data, abspath(), progress=lambda m: _set("downloading", m))
             log("updated %s -> %s (%d new, %d changed, %d removed)", VERSION, info["version"],
@@ -471,6 +512,18 @@ init -950 python in icmod:
                     _copy_working_copy(root)
                     old_version = VERSION
                     w("Old version: your working copy %s (latest release not available: %s)" % (VERSION, e))
+
+            signer = signed_by(info)
+            if signer:
+                w("Signature:   ok, signed by %s" % signer)
+            elif signer == "":
+                w("Signature:   not checked - RELEASE_KEYS is empty (ReleaseKey.bat setup)")
+            elif source == "local":
+                w("Signature:   none yet - UploadNewRelease.bat signs it when uploading")
+            else:
+                w("Signature:   MISSING OR INVALID (signer %r) - players' updaters refuse this release"
+                  % info.get("signer"))
+                ok = False
 
             offered = version_key(info["version"]) > version_key(old_version)
             w("")

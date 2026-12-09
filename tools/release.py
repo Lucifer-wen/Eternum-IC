@@ -20,6 +20,11 @@ and must be confirmed before anything is uploaded.
 
 The release is created as a draft, the files are uploaded, and only then is
 it published - players never see a release without its files.
+
+version.json is signed with your release key (tools/release_key.py,
+"ReleaseKey.bat setup" once). The password is asked at most once a month.
+Your key must be one that players already trust: listed in RELEASE_KEYS of
+the latest released version (any key for the very first signed release).
 """
 
 import json
@@ -30,6 +35,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_mod  # noqa: E402
+import release_key  # noqa: E402
 
 try:
     import requests
@@ -124,6 +130,26 @@ def main():
         r = requests.get("https://github.com/%s/releases/latest/download/version.json" % repo, timeout=30)
         latest = r.json().get("version") if r.status_code == 200 else None
 
+        # The key that signs must be one the players' updaters know: those of
+        # the latest released version (the version they have).
+        trusted = {}
+        if latest:
+            try:
+                trusted = release_key.trusted_keys(git("show", "v%s:core/updater.rpy" % latest))
+            except (ReleaseError, release_key.KeyError_):
+                trusted = {}
+        signer, seed = release_key.unlock()
+        public = release_key.b64(release_key.public_of(seed))
+        if trusted and trusted.get(signer) != public:
+            raise ReleaseError(
+                "your release key (%s) is not trusted by players yet - the latest release %s "
+                "trusts: %s. Someone listed there must make the release that adds your key."
+                % (signer, latest, ", ".join(sorted(trusted))))
+        if release_key.trusted_keys().get(signer) != public:
+            raise ReleaseError("your key (%s) is not in RELEASE_KEYS of core/updater.rpy - "
+                               "without it players won't accept your next releases. "
+                               "Run ReleaseKey.bat setup / public." % signer)
+
         # Raise VERSION if needed (writes core/bootstrap.rpy, not committed yet).
         version, bumped_from = build_mod.ensure_version(latest)
         tag = "v" + version
@@ -135,12 +161,16 @@ def main():
         if untracked:
             raise ReleaseError("files not committed: " + ", ".join(untracked))
         info["url"] = "https://github.com/%s/releases/download/%s/%s" % (repo, tag, info["zip"])
+        info = release_key.sign_info(info, signer, seed)
+        if release_key.verify_info(info, {signer: public}) != signer:
+            raise ReleaseError("signing failed")
         version_json = json.dumps(info, indent=1).encode("utf-8")
         commit_version = bootstrap_modified()
 
         print("Release Eternum-IC %s" % version)
         print("  repository : %s" % repo)
         print("  GitHub user: %s" % login)
+        print("  signed by  : %s%s" % (signer, "" if trusted else "  (first signed release)"))
         print("  latest now : %s" % (latest or "-"))
         if commit_version:
             print("  commit     : new commit \"Set version to %s\" on %s, pushed first" % (version, head[:10]))
@@ -195,7 +225,7 @@ def main():
         print("\nPublished: %s" % r.json()["html_url"])
         return 0
 
-    except (ReleaseError, build_mod.BuildError) as e:
+    except (ReleaseError, build_mod.BuildError, release_key.KeyError_) as e:
         print("\nRELEASE FAILED: %s" % e)
         return 1
 

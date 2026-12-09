@@ -1,0 +1,27 @@
+name: Bug report
+description: Something doesn't work, a line is wrong, or the game showed an error.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead? For a wrong line, copy the line.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Where / how?
+      description: Chapter or scene, what you clicked before. A save file helps a lot (drag it in here).
+  - type: textarea
+    id: info
+    attributes:
+      label: Versions
+      description: Filled in by the game's "Report a bug" button.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message
+      description: If the game showed "An exception has occurred" - "Report on GitHub" fills this in. The whole error is in your clipboard (Ctrl+V) if this looks cut off.

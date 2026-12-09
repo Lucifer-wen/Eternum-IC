@@ -17,3 +17,7 @@ tl/.vs/
 
 # Release builds (buildMod.bat)
 dist/
+
+# Report worker (Cloudflare) tooling
+server/report-worker/.wrangler/
+server/report-worker/node_modules/

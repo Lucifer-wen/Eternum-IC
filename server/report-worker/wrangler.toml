@@ -1,0 +1,23 @@
+# Eternum-IC report worker - see README.md
+name = "eternum-ic-report"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Reachable at https://eternum-ic-report.lucifer-w.workers.dev (REPORT_URL in
+# ui/report.rpy); no extra preview addresses per version.
+workers_dev = true
+preview_urls = false
+
+[vars]
+REPO = "Lucifer-wen/Eternum-IC"
+
+# Counters for the spam limits. Create it with
+#   npx wrangler kv namespace create REPORTS
+# and put the id it prints here.
+[[kv_namespaces]]
+binding = "REPORTS"
+id = "aa55c8af46644e9a862cd3dfd89143f4"
+
+# Secrets (never in this file):
+#   npx wrangler secret put GITHUB_TOKEN   fine-grained token, Issues: read and write
+#   npx wrangler secret put SALT           any long random text

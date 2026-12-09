@@ -53,6 +53,10 @@ file in it match; files of the old version that the new one doesn't have are
 removed, files that aren't part of a release (translations, your own files)
 are never touched, and if anything fails, everything is restored.
 
+Every release is signed: an update is only offered and installed if its
+`version.json` carries a valid signature of one of the keys in
+`RELEASE_KEYS` (core/updater.rpy) - see "Releasing".
+
 A git checkout (a developer install) never updates itself. Instead the
 settings page has an **Update test**: it runs the real installer on a copy in
 `icmod_update_test/` next to the game folder (outside `game/`, so Ren'Py
@@ -65,6 +69,21 @@ doesn't load it) and writes `icmod_update_test.txt`:
 
 Both also force a failure at the last step on a second copy and check that
 every file is restored. Not covered: the reload of the running game.
+
+## Feedback and bug reports
+
+Preferences → IC-MOD, top right: **Feedback** and **Report a bug**; Ren'Py's
+error screen gets **Report this error**. A window in the game shows exactly
+what is sent - the player's text, versions, mode, companion mods, language
+and, for an error, the error message with folder names replaced by
+`<game>` / `<home>`. Only **Send** sends it, anonymously, to the report
+worker (`server/report-worker/`, a free Cloudflare Worker), which files it
+as a GitHub issue labelled `anonymous` - players need no GitHub account.
+
+`REPORT_URL` in ui/report.rpy is the worker's address; set it up once as
+described in [server/report-worker/README.md](server/report-worker/README.md).
+While it is empty, or with **Use GitHub instead**, the GitHub issue form
+opens in the browser, pre-filled (`.github/ISSUE_TEMPLATE/`, account needed).
 
 ## How it works
 
@@ -179,6 +198,32 @@ lib/py3-windows-x86_64/python.exe Eternum.py . icmodtest [old IncestMod.rpy]
 
 ## Releasing
 
+### Release keys (once per person)
+
+Collaborators can create releases on GitHub - and so could anyone with a
+stolen login. That alone must not reach players, so releases are signed and
+the updater checks the signature against `RELEASE_KEYS` of the version the
+player *has*:
+
+1. `ReleaseKey.bat setup` – creates your key, asks for a password (twice)
+   and adds your public key to `RELEASE_KEYS` in core/updater.rpy. Commit
+   and push that.
+2. Your key counts for players once a release containing it is out, signed
+   by someone already trusted (the very first signed release: anyone).
+   Removing a line from `RELEASE_KEYS` withdraws that key with the next
+   release.
+3. The password is asked once; the key then stays unlocked for this Windows
+   user (DPAPI) and locks after **30 days without a release**.
+   `ReleaseKey.bat status` / `forget` (lock now) / `public` (your key line,
+   to send to someone who can commit it).
+
+The key file is `%APPDATA%\Eternum-IC\release_key.json`, encrypted with
+the password. **Back it up and keep the password** - without both you can't
+sign anymore, and if nobody can, players' updaters accept no new release
+(they'd have to update by hand once).
+
+### Making a release
+
 The version number is handled for you: if `VERSION` in `core/bootstrap.rpy`
 isn't newer than the latest release (tag `v<version>`), both tools raise it to
 the next patch version (`2.0.0` -> `2.0.1`). For a bigger step write it there
@@ -187,8 +232,9 @@ by hand (e.g. `2.1.0`) - a version that is already newer is kept.
 1. Commit and push your changes.
 2. `buildMod.bat` – sets the version, builds `dist/Eternum-IC-<version>.zip`
    (with a `manifest.json`) and `dist/version.json`, to test the zip locally.
-3. `UploadNewRelease.bat` – sets the version, builds again, shows the GitHub
-   account and asks. On "y" it commits and pushes the new version
+3. `UploadNewRelease.bat` – unlocks your release key (password at most once
+   a month), sets the version, builds again, signs `version.json`, shows the
+   GitHub account and asks. On "y" it commits and pushes the new version
    ("Set version to <x>") if needed, then publishes tag `v<version>` with the
    zip and `version.json` as the latest GitHub release; this is what the
    in-game updater looks at. It refuses uncommitted (other than the version

@@ -30,6 +30,13 @@ style icmod_version is gui_text:
     size 26
     color "#8c8c8c"
 
+style icmod_link_button is gui_button
+style icmod_link_button_text is gui_button_text:
+    font gui.interface_text_font
+    size 26
+    idle_color "#8c8c8c"
+    hover_color gui.hover_color
+
 style icmod_prefs_button is gui_button
 style icmod_prefs_button_text is gui_button_text:
     font gui.interface_text_font
@@ -62,6 +69,19 @@ screen icmod_settings():
         xanchor 1.0
         xpos 1820
         ypos 100
+
+    # Feedback / bug report: GitHub issue forms in the browser (ui/report.rpy).
+    hbox:
+        xanchor 1.0
+        xpos 1820
+        ypos 145
+        spacing 36
+        textbutton _("Feedback"):
+            style "icmod_link_button"
+            action Function(icmod.report_feedback)
+        textbutton _("Report a bug"):
+            style "icmod_link_button"
+            action Function(icmod.report_bug)
 
     # Left panel: mode, and the developer tools next to it.
     hbox:
