@@ -55,12 +55,12 @@ class ReleaseError(Exception):
     pass
 
 
-def git(*args, input=None):
+def git(*args, input=None, strip=True):
     r = subprocess.run(["git"] + list(args), cwd=build_mod.MOD, capture_output=True,
                        text=True, encoding="utf-8", input=input)
     if r.returncode:
         raise ReleaseError("git %s failed: %s" % (" ".join(args), r.stderr.strip()))
-    return r.stdout.strip()
+    return r.stdout.strip() if strip else r.stdout
 
 
 def repo_name():
@@ -147,7 +147,8 @@ def bootstrap_modified():
 
 
 def check_tree():
-    changed = [line[3:] for line in git("status", "--porcelain").splitlines()]
+    # Not stripped: " M core/..." starts with a space that is part of the status.
+    changed = [line[3:] for line in git("status", "--porcelain", strip=False).splitlines() if line.strip()]
     if changed == [BOOTSTRAP_REL] and version_only_change():
         changed = []
     if changed:
