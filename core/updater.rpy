@@ -54,6 +54,7 @@ init -950 python in icmod:
     # (only until the first signed release).
     RELEASE_KEYS = _bi.dict((
         ("Lucifer-wen", "RjQvUA+QGJgyiMLj6Ca1wH4b6mDiWkWGsO+nKLYKcP0="),
+        ("Lucifer-wen-recovery", "4c6XKUPo4h5HmCtabTyHXebUcAmITQCgSMI5trzY7IY="),
     ))
 
     def signed_by(info):
