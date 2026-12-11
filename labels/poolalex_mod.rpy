@@ -452,7 +452,7 @@ label poolalex_mod:
             show ale 77
             mc "Yeah, we’ve known each other since we were little."
             # ===== new stuff =====
-            if im_incest_mode=="incest":
+            if icmod.effective_mode() == "incest":
                 show ale 74
                 x "Now that I think about, Dalia did mention having younger siblings before." with dis
                 x "How are you in the same class as us?"

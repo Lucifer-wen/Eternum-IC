@@ -492,7 +492,7 @@ label daliacove_mod:
     d "*Starts to slowly open your fly*"with dis08
     # ===== new stuff =====
     mc "(Oh... fuck yeah! My sister's gonna give me a blowjob!)"
-    if im_incest_mode=="incest":
+    if icmod.effective_mode() == "incest":
         if anniethigh and nancy03scene:
             mc "(Screw it! I've already done things with Mom and Annie, so this can't be much worse.)"
         elif anniethigh and not nancy03scene:
