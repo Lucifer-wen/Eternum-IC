@@ -232,13 +232,18 @@ player *has*.
 
 ### Making a release
 
-The version number is handled for you: if `VERSION` in `core/bootstrap.rpy`
-isn't newer than the latest release on GitHub (asked live, plus the tags
-`v<version>`), both tools raise it to the next patch version
-(`2.0.0` -> `2.0.1`). `UploadNewRelease.bat` asks GitHub again right before
-uploading and stops if someone released in the meantime. For a bigger step
-write it there by hand (e.g. `2.1.0`) - a version that is already newer is
-kept.
+The version number is handled for you. Both tools ask for the kind of
+release and set `VERSION` in `core/bootstrap.rpy` to that step after the
+latest release on GitHub (asked live, plus the tags `v<version>`):
+
+| Choice | Kind | `2.0.4` becomes |
+|---|---|---|
+| `1` | Major release | `3.0.0` |
+| `2` | Minor release | `2.1.0` |
+| `3` | Hotfix (also Enter) | `2.0.5` |
+
+`UploadNewRelease.bat` asks GitHub again right before uploading and stops
+if someone released in the meantime.
 
 1. Commit and push your changes.
 2. `buildMod.bat` (optional) – sets the version, builds

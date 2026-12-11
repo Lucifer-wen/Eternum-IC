@@ -7,10 +7,14 @@ Builds the release zip from the mod folder:
     dist/version.json               what the in-game updater reads
 
 The version comes from VERSION in core/bootstrap.rpy and is set there
-automatically: if it isn't newer than the latest released version (asked
-live from GitHub's releases, plus the git tags v<x.y.z>), it becomes that version with the last number raised by one
-(2.0.0 -> 2.0.1). For a bigger step write it by hand (e.g. 2.1.0) - a
-version that is already newer is kept. Only files that git
+from the kind of release you choose, counted from the latest released
+version (asked live from GitHub's releases, plus the git tags v<x.y.z>):
+
+    1  Major release   2.0.4 -> 3.0.0
+    2  Minor release   2.0.4 -> 2.1.0
+    3  Hotfix          2.0.4 -> 2.0.5   (Enter)
+
+Only files that git
 knows (committed or new, not ignored) and that players need are packed:
 developer tools (dev/, tools/, *.bat), compiled files (*.rpyc), translation
 work files and language folders (they ship separately) stay out.
@@ -69,14 +73,60 @@ def version_key(v):
     return nums + (0,) * (4 - len(nums)), (0 if pre else 1), pre
 
 
-def next_version(v):
-    """2.0.0 -> 2.0.1;  2.1.0-beta -> 2.1.0 (the release of that pre-release)."""
+# Kinds of release, in menu order: (key, menu text).
+KINDS = (("major", "Major release"),
+         ("minor", "Minor release"),
+         ("hotfix", "Hotfix"))
+DEFAULT_KIND = "hotfix"
+
+
+def next_version(v, kind=DEFAULT_KIND):
+    """
+    The version after `v` for a release of `kind`:
+        major  2.0.4 -> 3.0.0     minor  2.0.4 -> 2.1.0     hotfix  2.0.4 -> 2.0.5
+    A pre-release becomes its own release if that is the step asked for
+    (2.1.0-beta -> 2.1.0 for minor and hotfix, 3.0.0-beta -> 3.0.0 for all).
+    """
     main, _sep, pre = str(v).lstrip("vV").partition("-")
-    nums = [int(x) for x in re.findall(r"\d+", main)]
+    nums = [int(x) for x in re.findall(r"\d+", main)][:3]
     nums += [0] * (3 - len(nums))
-    if not pre:
-        nums[-1] += 1
+    major, minor, patch = nums
+    if kind == "major":
+        nums = [major, 0, 0] if pre and not minor and not patch else [major + 1, 0, 0]
+    elif kind == "minor":
+        nums = [major, minor, 0] if pre and not patch else [major, minor + 1, 0]
+    elif kind == "hotfix":
+        nums = [major, minor, patch] if pre else [major, minor, patch + 1]
+    else:
+        raise BuildError("unknown kind of release %r" % (kind,))
     return ".".join(str(n) for n in nums)
+
+
+def newest_released(latest=None, fetch=True):
+    """Highest of `latest` (e.g. what GitHub serves) and the newest git tag."""
+    known = [v for v in (latest, latest_tag(fetch)) if v]
+    return max(known, key=version_key) if known else None
+
+
+def ask_kind(newest):
+    """Asks for the kind of release; shows the version each one gives."""
+    print("Kind of release (latest released: %s):" % (newest or "-"))
+    for i, (key, text) in enumerate(KINDS, 1):
+        target = next_version(newest, key) if newest else read_version()
+        mark = "   (Enter)" if key == DEFAULT_KIND else ""
+        print("  %d  %-14s -> %s%s" % (i, text, target, mark))
+    keys = [k for k, _t in KINDS]
+    while True:
+        answer = input("Choose 1-%d: " % len(KINDS)).strip().lower()
+        if not answer:
+            return DEFAULT_KIND
+        if answer.isdigit() and 1 <= int(answer) <= len(KINDS):
+            return keys[int(answer) - 1]
+        for key, text in KINDS:
+            if answer in (key, text.lower(), text.split()[0].lower()):
+                return key
+        print("  Please type a number from 1 to %d (or just Enter for %s)."
+              % (len(KINDS), dict(KINDS)[DEFAULT_KIND]))
 
 
 def latest_tag(fetch=True):
@@ -133,20 +183,18 @@ def github_latest(session=None):
     return max(versions, key=version_key) if versions else None
 
 
-def ensure_version(latest=None, fetch=True):
+def ensure_version(kind=DEFAULT_KIND, newest=None):
     """
-    Makes VERSION newer than every released version (the newest git tag and
-    `latest`, e.g. what GitHub serves). Returns (version, old version or None
-    if nothing had to change).
+    Sets VERSION to the release of `kind` after `newest` (the newest released
+    version, see newest_released). Without any release yet VERSION is kept.
+    Returns (version, old version or None if nothing had to change).
     """
     current = read_version()
-    known = [v for v in (latest, latest_tag(fetch)) if v]
-    if not known:
+    if not newest:
         return current, None
-    newest = max(known, key=version_key)
-    if version_key(current) > version_key(newest):
+    version = next_version(newest, kind)
+    if version == current:
         return current, None
-    version = next_version(newest)
     write_version(version)
     return version, current
 
@@ -237,7 +285,9 @@ def main():
         except BuildError as e:
             latest = None
             print("(%s - using the git tags)" % e)
-        version, old = ensure_version(latest)
+        newest = newest_released(latest)
+        kind = ask_kind(newest)
+        version, old = ensure_version(kind, newest)
         if old:
             print("VERSION %s -> %s (core/bootstrap.rpy)\n" % (old, version))
         build()

@@ -6,9 +6,10 @@ release, together with version.json for the in-game updater:
 
     tag v<version>  ·  Eternum-IC-<version>.zip  ·  version.json
 
-The version is set automatically (see tools/build_mod.py): if VERSION in
-core/bootstrap.rpy isn't newer than the latest release on GitHub (asked live
-from the GitHub API), it is raised to the next patch version. GitHub is asked
+It asks for the kind of release - 1 Major (2.0.4 -> 3.0.0), 2 Minor
+(-> 2.1.0) or 3 Hotfix (-> 2.0.5, also on Enter) - and sets VERSION in
+core/bootstrap.rpy to that step after the latest release on GitHub (asked
+live from the GitHub API; see tools/build_mod.py). GitHub is asked
 again right before uploading; if someone released in the meantime, nothing
 is uploaded. That change is committed ("Set version to <x>") and
 pushed after you confirm, then the release is made from that commit.
@@ -192,6 +193,9 @@ def main():
         # Newest release on GitHub (asked live, every release counts), so the
         # new one always gets the next number.
         latest = build_mod.github_latest(s)
+        newest = build_mod.newest_released(latest)
+        kind = build_mod.ask_kind(newest)
+        kind_text = dict(build_mod.KINDS)[kind]
 
         # The key that signs must be one the players' updaters know: those of
         # the latest released version (the version they have).
@@ -221,8 +225,8 @@ def main():
                                "without it players won't accept your next releases. "
                                "Run ReleaseKey.bat setup / public." % signer)
 
-        # Raise VERSION if needed (writes core/bootstrap.rpy, not committed yet).
-        version, bumped_from = build_mod.ensure_version(latest)
+        # Set VERSION for that kind of release (writes core/bootstrap.rpy, not committed yet).
+        version, bumped_from = build_mod.ensure_version(kind, newest)
         tag = "v" + version
         r = s.get("%s/repos/%s/releases/tags/%s" % (API, repo, tag), timeout=30)
         if r.status_code == 200:
@@ -239,7 +243,7 @@ def main():
         version_json = json.dumps(info, indent=1).encode("utf-8")
         commit_version = bootstrap_modified()
 
-        print("Release Eternum-IC %s" % version)
+        print("\nRelease Eternum-IC %s  (%s)" % (version, kind_text))
         print("  repository : %s" % repo)
         print("  GitHub user: %s" % login)
         if sign_name != signer:
@@ -268,7 +272,7 @@ def main():
                 build_mod.write_version(bumped_from)
             raise ReleaseError("meanwhile %s was released on GitHub - nothing was uploaded. "
                                "Pull the newest changes and start again; it will then take %s."
-                               % ("v" + now if now else tag, build_mod.next_version(now or version)))
+                               % ("v" + now if now else tag, build_mod.next_version(now or version, kind)))
         print("  latest on GitHub still %s - uploading %s" % (now or "-", tag))
 
         if commit_version:

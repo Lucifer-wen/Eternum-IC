@@ -53,10 +53,19 @@ cloud is safe.
 3. It asks for your **GitHub account**: type your GitHub user name the first
    time. It is remembered, so next time just press Enter. If a browser window
    opens, sign in to GitHub with that account.
-4. If it asks for your password: type it. It is asked **at most once a
+4. It asks **what kind of release** this is. Type the number and press
+   Enter. It shows the new version number for each choice:
+
+   | Type | Kind | When | Example |
+   |---|---|---|---|
+   | `1` | Major release | Big changes, a new main version | 2.0.4 -> **3.0.0** |
+   | `2` | Minor release | New features or content | 2.0.4 -> **2.1.0** |
+   | `3` | Hotfix | Only bug fixes (also just Enter) | 2.0.4 -> **2.0.5** |
+
+5. If it asks for your password: type it. It is asked **at most once a
    month** - after that your key stays unlocked on this computer for 30 days
    after your last release.
-5. Check what it shows (version, your GitHub name), type `y`, press Enter.
+6. Check what it shows (version, kind, your GitHub name), type `y`, press Enter.
 
 Done - players get the update the next time they start the game.
 
