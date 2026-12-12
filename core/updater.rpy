@@ -1,4 +1,4 @@
-################################################################################
+﻿################################################################################
 # Eternum-IC  ·  core/updater.rpy
 #
 # Updates the mod from its GitHub releases. Strictly opt-in: unless the
@@ -55,6 +55,7 @@ init -950 python in icmod:
     RELEASE_KEYS = _bi.dict((
         ("Lucifer-wen", "RjQvUA+QGJgyiMLj6Ca1wH4b6mDiWkWGsO+nKLYKcP0="),
         ("Lucifer-wen-recovery", "4c6XKUPo4h5HmCtabTyHXebUcAmITQCgSMI5trzY7IY="),
+        ("BlueArrow2000", "XKPKjY/2NXcP346Jl6Nt/TPVRwekhImK1cKJ3+SZr3E="),
     ))
 
     def signed_by(info):

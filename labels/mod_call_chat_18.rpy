@@ -1,10 +1,13 @@
-################################################################################
+﻿################################################################################
 # Eternum-IC  ·  labels/mod_call_chat_18.rpy
 # Replaces a game label; registered in maps/<group>/labels.rpy.
 # Keep Bonus Mod and Multi-Mod tags ([gr], {color=[walk_points]}, ...):
 # they are stripped automatically when that mod is not installed.
 ################################################################################
 
+# Used in full incest and only sister maps, replaces meeting Annie flashback
+# BA/N: modified to trigger more reliably, seems to work?  revert if it breaks anything else
+    # has two call spots (mod_call_chat_18 and menurestaurant_mod) for the sake of redundancy
 label mod_call_chat_18:
     mct "I know that underpass, it always floods." with dis08
     mct "If I hadn't come from Chang's, I'd be stuck there too."
