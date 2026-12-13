@@ -180,6 +180,11 @@ init -900 python in icmod:
         out.append(_esc(s[pos:]))
         return "".join(out)
 
+    def rw_plain(s):
+        """Messages for a Text with substitute=False: any "{" in them (the
+        typed text, a tag name) is shown, not applied as a text tag."""
+        return _esc(s)
+
     def has_markup(s):
         return "[" in s or "{" in s
 
@@ -1249,7 +1254,9 @@ init -900 python in icmod:
                 warn = ("[%s] doesn't exist in the game right now - typo? It would show an error. "
                         "Known: [mc], [lastname], ...  A single [ must be written as [[." % m.group(1))
                 break
-        return err, warn
+        # Shown in a Text (substitute False): its own {tags} would still be
+        # applied - a single "{" in the message crashed the game while typing.
+        return (_esc(err) if err else None), (_esc(warn) if warn else None)
 
     def rewrite_open_file():
         """Opens the file the save goes to (or went to) in the editor."""
@@ -1608,20 +1615,20 @@ screen icmod_rewrite():
                             xmaximum 1540
                     if check.error:
                         if ctx.block_text.strip():
-                            text check.error style "icmod_rw_small" color "#ff6060" substitute False
+                            text icmod.rw_plain(check.error) style "icmod_rw_small" color "#ff6060" substitute False
                     else:
                         text (_("Ready: %d line(s) will play after this line.") % len(check.lines)) style "icmod_rw_small" color "#00cc99"
                         if check.converted:
-                            text (_("Written into the file as:  ") + "   |   ".join(check.lines)) style "icmod_rw_small" substitute False
+                            text icmod.rw_plain(_("Written into the file as:  ") + "   |   ".join(check.lines)) style "icmod_rw_small" substitute False
                     for w in check.warnings[:2]:
-                        text ("Note: " + w) style "icmod_rw_small" color "#ffcc33" substitute False
+                        text icmod.rw_plain("Note: " + w) style "icmod_rw_small" color "#ffcc33" substitute False
 
                 if target.error:
-                    text target.error style "icmod_rw_small" color "#ff6060" substitute False
+                    text icmod.rw_plain(target.error) style "icmod_rw_small" color "#ff6060" substitute False
                 else:
-                    text (_("Saves to: ") + target.where) style "icmod_rw_small" color "#00cc99" substitute False
+                    text icmod.rw_plain(_("Saves to: ") + target.where) style "icmod_rw_small" color "#00cc99" substitute False
                     if target.note:
-                        text target.note style "icmod_rw_small" substitute False
+                        text icmod.rw_plain(target.note) style "icmod_rw_small" substitute False
 
                 hbox:
                     xfill True

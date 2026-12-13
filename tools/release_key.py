@@ -266,7 +266,8 @@ def touch(name, seed):
 
 # ------------------------------------------------------ core/updater.rpy
 
-KEYS_RE = re.compile(r"(?ms)^(    RELEASE_KEYS = _bi\.dict\(\(\n)(.*?)(^    \)\)\n)")
+# \r?\n: on Windows git (core.autocrlf) checks the file out with CRLF line ends.
+KEYS_RE = re.compile(r"(?ms)^(    RELEASE_KEYS = _bi\.dict\(\(\r?\n)(.*?)(^    \)\)\r?\n)")
 KEY_LINE_RE = re.compile(r'^\s*\("([^"]+)",\s*"([A-Za-z0-9+/=]+)"\),\s*$')
 
 
@@ -286,8 +287,8 @@ def trusted_keys(text=None):
     return rv
 
 
-def key_line(name, public):
-    return '        ("%s", "%s"),\n' % (name, public)
+def key_line(name, public, nl="\n"):
+    return '        ("%s", "%s"),%s' % (name, public, nl)
 
 
 def add_trusted(name, public):
@@ -298,7 +299,7 @@ def add_trusted(name, public):
         raise KeyError_("RELEASE_KEYS not found in core/updater.rpy")
     body = "".join(l for l in m.group(2).splitlines(True)
                    if not (KEY_LINE_RE.match(l) and KEY_LINE_RE.match(l).group(1) == name))
-    body += key_line(name, public)
+    body += key_line(name, public, "\r\n" if m.group(1).endswith("\r\n") else "\n")
     text = text[:m.start(2)] + body + text[m.end(2):]
     with io.open(UPDATER, "w", encoding="utf-8", newline="") as f:
         f.write(text)
