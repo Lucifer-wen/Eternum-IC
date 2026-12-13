@@ -64,24 +64,24 @@ screen icmod_settings():
 
     add "gui/msp5/pref_bg.png"
     label _("{color=#f1f1f1}{size=100}IC-MOD") xpos 110 ypos 25
-    text ("v[icmod.VERSION] (developer)" if icmod.IS_DEV else "v[icmod.VERSION]"):
-        style "icmod_version"
-        xanchor 1.0
-        xpos 1820
-        ypos 100
-
-    # Feedback / bug report: GitHub issue forms in the browser (ui/report.rpy).
+    # Feedback / bug report (GitHub issue forms in the browser, ui/report.rpy)
+    # and the version, in one line above the panels (their frame is at y=179).
     hbox:
         xanchor 1.0
         xpos 1820
-        ypos 145
+        ypos 105
         spacing 36
         textbutton _("Feedback"):
             style "icmod_link_button"
+            yalign 0.5
             action Function(icmod.report_feedback)
         textbutton _("Report a bug"):
             style "icmod_link_button"
+            yalign 0.5
             action Function(icmod.report_bug)
+        text ("v[icmod.VERSION] (developer)" if icmod.IS_DEV else "v[icmod.VERSION]"):
+            style "icmod_version"
+            yalign 0.5
 
     # Left panel: mode, and the developer tools next to it.
     hbox:
@@ -131,11 +131,19 @@ screen icmod_settings():
                 text _("Choices from chapters you skip keep their start values."):
                     style "icmod_note"
 
-    # Right panel: updates.
-    vbox:
+    # Right panel: updates. The panel's RETURN button starts at y=884, so the
+    # content ends above it and scrolls if it gets longer (update test
+    # messages in developer installs).
+    viewport:
         xpos 1300
         ypos 219
-        xsize 480
+        xsize 500
+        ysize 645
+        mousewheel True
+        scrollbars "vertical"
+        vscrollbar_unscrollable "hide"
+        has vbox
+        xsize 470
         spacing 4
 
         vbox:
@@ -170,30 +178,27 @@ screen icmod_settings():
         if not icmod.updates_allowed():
             # Developer installs: the real installer, run on a copy outside
             # game/ (core/updater.rpy, "update test").
-            null height 30
+            null height 16
             vbox:
                 style_prefix "check"
                 label _("Update test")
-            text _("Installs an update into a copy in icmod_update_test/ next to the game folder. Your files here are not touched."):
+            text _("Installs an update into a copy in icmod_update_test/ next to the game folder; your files here stay as they are."):
                 style "icmod_note"
                 xpos 0
                 xmaximum 470
-            null height 6
-            vbox:
-                spacing 2
+            hbox:
+                spacing 40
                 style_prefix "icmod_update"
                 textbutton _("Latest release"):
                     action Function(icmod.update_test, "release")
                     sensitive not icmod.UPT.busy
-                text _("your working copy -> the release on GitHub"):
-                    style "icmod_note"
-                    xpos 0
                 textbutton _("Local build"):
                     action Function(icmod.update_test, "local")
                     sensitive not icmod.UPT.busy
-                text _("latest release -> dist/ (run buildMod.bat first)"):
-                    style "icmod_note"
-                    xpos 0
+            text _("Latest release: your working copy -> the release on GitHub.\nLocal build: latest release -> dist/ (run buildMod.bat first)."):
+                style "icmod_note"
+                xpos 0
+                xmaximum 470
             if icmod.UPT.message:
                 null height 8
                 text icmod.UPT.message:

@@ -23,17 +23,18 @@ style icmod_chat_name is default:
 
 style icmod_info_last_name is default:
     font icmod.path("assets", "info_names", "Anton-Regular.ttf")
-    size 50
-    color "#ffffff"
-    kerning -1.5
+    # Fitted to the game's own last names (gui/sp2/*_l.png, e.g. HERNANDEZ):
+    # Anton 49 with 2.5px between the letters.
+    size 49
+    color "#f1f1f1"
+    kerning 2.5
     outlines []
 
 style icmod_info_last_name_shadow is icmod_info_last_name:
     color "#000000"
 
-style icmod_info_last_name_glow is icmod_info_last_name_shadow:
-    drop_shadow (24, 24)
-    drop_shadow_color "#00000000"
+style icmod_info_last_name_glow is icmod_info_last_name:
+    color "#ffffff"
 
 init python in icmod:
     from renpy.display.layout import Composite, DynamicDisplayable
@@ -95,30 +96,45 @@ init python in icmod:
 
     INFO_SIZE = (1920, 1080)
     INFO_TEXT_POS = (45, 194)
-    INFO_FONT_SIZE = 50.0
+
+    # The game's look, measured on gui/sp2/dalia_l.png (CARTER): a wide black
+    # shadow down-right and a thin white glow. Blurred layers get a margin,
+    # so the blur isn't cut off at the text's edges.
+    INFO_PAD = 60
+
+    def _padded(last, style, w, h):
+        p = INFO_PAD
+        return Composite((w + 2 * p, h + 2 * p), (p, p), Text(last, style=style))
 
     def _info_layers(last, st, at):
+        """(below, above): drawn under and over the name picture."""
         base = Text(last, style="icmod_info_last_name")
         w, h = renpy.render(base, INFO_SIZE[0], INFO_SIZE[1], st, at).get_size()
+        w, h = _bi.int(w) + 1, _bi.int(h) + 1
         x, y = INFO_TEXT_POS
-        soften = 1.012
-        dx = (w * (soften - 1.0)) / 2.0
-        dy = (h * (soften - 1.0)) / 2.0
-        return [
-            (x + 5, y + 5), Transform(Text(last, style="icmod_info_last_name_glow"), alpha=0.48, blur=6.0),
-            (x + 1, y + 1), Transform(Text(last, style="icmod_info_last_name_shadow"), alpha=0.56, blur=1.0),
-            (x, y), Transform(base, alpha=0.97, blur=0.45),
-            (x - 1 - dx, y - 1 - dy), Transform(Text(last, style="icmod_info_last_name"), zoom=soften, alpha=0.26, blur=2.8),
+        p = INFO_PAD
+        shadow = _padded(last, "icmod_info_last_name_shadow", w, h)
+        glow = _padded(last, "icmod_info_last_name_glow", w, h)
+        below = [
+            # Two copies: one is too faint near the letters.
+            (x + 6 - p, y + 9 - p), Transform(shadow, blur=18.0, alpha=0.8),
+            (x + 6 - p, y + 9 - p), Transform(shadow, blur=18.0, alpha=0.8),
         ]
+        above = [
+            (x - p, y - p), Transform(glow, blur=3.0, alpha=0.9),
+            (x, y), base,
+        ]
+        return below, above
 
     def info_name(char):
         def key():
             return last_name(char).strip().upper()
 
         def build(last, st, at):
-            parts = _info_layers(last, st, at) if last else []
-            # Text below, picture on top: its baked shading overlaps the text.
-            parts += [(0, 0), path("assets", "info_names", char + "_l.png")]
+            below, above = _info_layers(last, st, at) if last else ([], [])
+            # Shadow under the picture, the name itself over it: first and
+            # last name then lie side by side, as in the game's pictures.
+            parts = below + [(0, 0), path("assets", "info_names", char + "_l.png")] + above
             return Composite(INFO_SIZE, *parts)
 
         return _cached_dynamic(key, build)
