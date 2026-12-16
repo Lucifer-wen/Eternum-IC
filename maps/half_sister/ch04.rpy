@@ -24,6 +24,10 @@ icmod map half_sister:
     "Gonna play some Eternum with ma' homie...":
         "Gonna play some Eternum with ma' bro..."
 
+    # HS script4:4397
+    "Send invitation... to... Annie Winters.":
+        "Send invitation... to... Annie [lastname]."
+
     # HS script4:4411
     "Annie? Is that you?":
         "Sis? Is that you?"
@@ -39,6 +43,10 @@ icmod map half_sister:
     # HS script4:4915
     "I mean... of course we're not. We haven't even...":
         "I mean... of course we're not. We are siblings, after all..."
+
+    # HS script4:4926
+    "*Chuckles* A likely story, Ms. Winters... I'll believe you, for now...":
+        "*Chuckles* A likely story, Ms. [lastname]... I'll believe you, for now..."
 
     # HS script4:4977
     "Come here, [mc]! Jump!":
@@ -164,6 +172,10 @@ icmod map half_sister:
     # HS script4:5471
     "*Caressing her cheek* I feel like I could never get enough of you, Annie...":
         "*Caressing her cheek* I feel like I could never get enough of you, sis..."
+
+    # HS script4:5494
+    "Is that so? What have you been thinking about, exactly, Ms. Winters?":
+        "Is that so? What have you been thinking about, exactly, Ms. [lastname]?"
 
     # HS script4:5526
     "God, there are so many things I want to do to Annie right now... but it's still Annie. I don't wanna cross any line too fast.":

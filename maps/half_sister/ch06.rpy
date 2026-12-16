@@ -8,6 +8,10 @@ icmod map half_sister:
 
     # v0.6 script6.rpy
 
+    # HS script6:243
+    "Private Annie Winters reports!":
+        "Private Annie [lastname] reports!"
+
     # HS script6:1678
     "How was your father?":
         "How was Dad?"
@@ -120,9 +124,8 @@ icmod map half_sister:
         "You better take care of your sister while you're in the USA, [mc]."
 
     # HS script6:6688
-    # LW/N: Unnecessary for the new version.
-    # "Rest assured Mr. Winters, I won’t let anything happen to her!":
-    #     "Rest assured Uncle, I won’t let anything happen to her!",
+    "Rest assured Mr. Winters, I won’t let anything happen to her!":
+        "Rest assured Mr. [lastname], I won’t let anything happen to her!"
 
     # HS script6:6689
     "I'll take care of Annie as if she was my sister!":

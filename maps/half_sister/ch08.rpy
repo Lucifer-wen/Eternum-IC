@@ -37,6 +37,10 @@ icmod map half_sister:
     # "(And I... actually seemed to be enjoying myself in that vision. We all were. Which is... strange. I've almost always seen bad things.)":
     #     "(And I... actually seemed to be enjoying myself in that vision. We all were. Which is... strange. I've almost always seen bad things.)",
 
+    # HS script8:7398
+    "Annie Winters and Luna Hernandez travel to the super scary Red Herring server and complete–":
+        "Annie [lastname] and Luna Hernandez travel to the super scary Red Herring server and complete–"
+
     # HS script8:7569
     "A-Annie...?":
         "Uh sis...?"
@@ -146,6 +150,10 @@ icmod map half_sister:
     "I'm so impressed, Annie.":
         "I'm so impressed, sis."
 
+    # HS script8:9084
+    "Annie Winters.":
+        "Annie [lastname]."
+
     # HS script8:9155
     "The way you’re tracing your finger on my chest is kind of turning me on more than it should, Annie...":
         "The way you’re tracing your finger on my chest is kind of turning me on more than it should, sis..."
@@ -189,6 +197,10 @@ icmod map half_sister:
     # HS script8:9639
     "*Panting* I-I'm cumming, [mc]...":
         "*Panting* I-I'm cumming, bro..."
+
+    # HS script8:9944
+    "My perfect, beautiful, innocent little Miss Winters...":
+        "My perfect, beautiful, innocent little Miss [lastname]..."
 
     # HS script8:9974
     "*Panting* I WANT... YOUR... S-S-SEED INSIDE OF ME...":
